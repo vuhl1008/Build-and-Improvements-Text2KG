@@ -1,12 +1,15 @@
+import sys
+from pathlib import Path
+
 import torch
 import torch.nn as nn
 
-if __package__:
-    from .attention import MultiHeadAttention
-    from .layers import FeedForward, ResidualConnection
-else:
-    from attention import MultiHeadAttention
-    from layers import FeedForward, ResidualConnection
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
+    __package__ = "src.models.transformer.modules"
+
+from .attention import MultiHeadAttention
+from .layers import FeedForward, ResidualConnection
 
 class EncoderBlock(nn.Module):
     """A single encoder block for a Transformer model."""

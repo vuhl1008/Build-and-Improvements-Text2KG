@@ -1,17 +1,16 @@
+import sys
+from pathlib import Path
+
 from torch import Tensor, nn
 
-if __package__:
-    from .config import PAD_ID, TrainConfig
-    from .decoder import Decoder
-    from .encoder import Encoder
-    from .modules.embeddings import TransformerEmbedding
-    from .modules.layers import ProjectionLayer
-else:
-    from config import PAD_ID, TrainConfig
-    from decoder import Decoder
-    from encoder import Encoder
-    from modules.embeddings import TransformerEmbedding
-    from modules.layers import ProjectionLayer
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
+from src.models.transformer.config import PAD_ID, TrainConfig
+from src.models.transformer.decoder import Decoder
+from src.models.transformer.encoder import Encoder
+from src.models.transformer.modules.embeddings import TransformerEmbedding
+from src.models.transformer.modules.layers import ProjectionLayer
 
 
 class Text2KGTransformer(nn.Module):

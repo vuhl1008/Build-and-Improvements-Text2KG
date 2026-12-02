@@ -99,10 +99,14 @@ class MultiHeadAttention(nn.Module):
 
 ## --------- TEST --------- ##
 if __name__ == "__main__":
-    if __package__:
-        from .embeddings import TransformerEmbedding
-    else:
-        from embeddings import TransformerEmbedding
+    if not __package__:
+        import sys
+        from pathlib import Path
+
+        sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
+        __package__ = "src.models.transformer.modules"
+
+    from .embeddings import TransformerEmbedding
 
     torch.manual_seed(0)
 

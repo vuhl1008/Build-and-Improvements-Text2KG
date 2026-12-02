@@ -1,9 +1,12 @@
+import sys
+from pathlib import Path
+
 from torch import Tensor, nn
 
-if __package__:
-    from .modules.decoder_block import DecoderBlock
-else:
-    from modules.decoder_block import DecoderBlock
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
+from src.models.transformer.modules.decoder_block import DecoderBlock
 
 
 class Decoder(nn.Module):

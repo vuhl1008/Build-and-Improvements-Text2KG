@@ -6,7 +6,7 @@ from tokenizers import Tokenizer, decoders, models, pre_tokenizers, trainers
 from torch.nn.utils.rnn import pad_sequence
 from torch.utils.data import Dataset
 
-if __name__ == "__main__" and not __package__:
+if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from src.data.prepare import load_raw_splits, prepare_webnlg_dataset
