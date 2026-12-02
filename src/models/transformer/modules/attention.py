@@ -33,11 +33,13 @@ class MultiHeadAttention(nn.Module):
             self.zero_grad(set_to_none=True)
 
     def forward(
-        self, x: Tensor, key_padding_mask: Tensor | None = None, *, context: Tensor | None = None
+        self, x: Tensor, key_padding_mask: Tensor | None = None, *,
+        context: Tensor | None = None, attn_mask: Tensor | None = None,
     ) -> Tensor:
         """Use x for queries and context (default x) for keys and values.
 
-        Return (batch, query_len, d_model). True in the (batch, key_len) mask skips a key.
+        True in key_padding_mask (batch, key_len) skips a key for the whole example.
+        True in attn_mask (query_len, key_len) skips a key for a specific query.
         """
         if x.ndim != 3 or x.size(-1) != self.d_model:
             raise ValueError(f"x must have shape (batch, query_len, {self.d_model})")
@@ -52,6 +54,14 @@ class MultiHeadAttention(nn.Module):
         if key_padding_mask is not None:
             if key_padding_mask.dtype != torch.bool or key_padding_mask.shape != (batch_size, key_len):
                 raise ValueError("key_padding_mask must be a boolean tensor of shape (batch, key_len)")
+        if attn_mask is not None:
+            if attn_mask.dtype != torch.bool or attn_mask.shape != (query_len, key_len):
+                raise ValueError("attn_mask must be a boolean tensor of shape (query_len, key_len)")
+
+        blocked = attn_mask
+        if key_padding_mask is not None:
+            padding = key_padding_mask[:, None, None, :]
+            blocked = padding if blocked is None else padding | blocked
 
         if context is None:
             query, key, value = self.qkv_proj(x).chunk(3, dim=-1)
@@ -72,14 +82,13 @@ class MultiHeadAttention(nn.Module):
             scores = query.to(compute_dtype) @ key.to(compute_dtype).transpose(-2, -1)
             scores = scores / math.sqrt(self.head_dim)
 
-            if key_padding_mask is not None:
-                padding = key_padding_mask[:, None, None, :]
-                scores = scores.masked_fill(padding, torch.finfo(scores.dtype).min)
+            if blocked is not None:
+                scores = scores.masked_fill(blocked, torch.finfo(scores.dtype).min)
 
             weights = torch.softmax(scores, dim=-1)
-            if key_padding_mask is not None:
-                # A sequence containing only padding contributes zero at every key.
-                weights = weights.masked_fill(padding, 0.0)
+            if blocked is not None:
+                # Queries with no visible keys receive zero attention weight.
+                weights = weights.masked_fill(blocked, 0.0)
             weights = F.dropout(weights, p=self.dropout, training=self.training)
             heads = (weights @ value.to(compute_dtype)).to(value.dtype)
 
