@@ -1,6 +1,9 @@
 from torch import Tensor, nn
 
-from modules.encoder_block import EncoderBlock
+if __package__:
+    from .modules.encoder_block import EncoderBlock
+else:
+    from modules.encoder_block import EncoderBlock
 
 
 class Encoder(nn.Module):
