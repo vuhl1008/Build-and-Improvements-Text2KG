@@ -15,9 +15,15 @@ from .layers import FeedForward, ResidualConnection
 class DecoderBlock(nn.Module):
     """Decode target embeddings with causal self-attention and encoder cross-attention."""
 
-    def __init__(self, d_model: int, num_heads: int, d_ff: int, dropout: float = 0.0, *, freeze: bool = False):
+    def __init__(
+        self, d_model: int, num_heads: int, d_ff: int, dropout: float = 0.0, *,
+        freeze: bool = False, use_rope: bool = False, max_len: int = 512,
+    ):
         super().__init__()
-        self.self_attention = MultiHeadAttention(d_model, num_heads, dropout=dropout, freeze=freeze)
+        # RoPE is applied only to self-attention, never cross-attention.
+        self.self_attention = MultiHeadAttention(
+            d_model, num_heads, dropout=dropout, freeze=freeze, use_rope=use_rope, max_len=max_len,
+        )
         self.residual1 = ResidualConnection(d_model, freeze=freeze)
         self.cross_attention = MultiHeadAttention(d_model, num_heads, dropout=dropout, freeze=freeze)
         self.residual2 = ResidualConnection(d_model, freeze=freeze)
@@ -27,13 +33,43 @@ class DecoderBlock(nn.Module):
     def forward(
         self, x: Tensor, memory: Tensor, *, tgt_padding_mask: Tensor | None = None,
         src_padding_mask: Tensor | None = None, causal_mask: Tensor | None = None,
-    ) -> Tensor:
-        """Return (batch, target_len, d_model). True in any mask blocks attention."""
+        past_self_kv: tuple[Tensor, Tensor] | None = None,
+        past_cross_kv: tuple[Tensor, Tensor] | None = None,
+        use_cache: bool = False,
+        position_ids: Tensor | None = None,
+    ) -> Tensor | tuple[Tensor, tuple[tuple[Tensor, Tensor], tuple[Tensor, Tensor]]]:
+        """Return (batch, target_len, d_model), plus (self_kv, cross_kv) when use_cache=True."""
+        past_len = 0 if past_self_kv is None else past_self_kv[0].size(2)
+        q_len = x.size(1)
         if causal_mask is None:
-            length = x.size(1)
-            causal_mask = torch.ones(length, length, dtype=torch.bool, device=x.device).triu(1)
-        attended = self.self_attention(x, tgt_padding_mask, attn_mask=causal_mask)
+            if q_len > 1:
+                k_len = past_len + q_len
+                causal_mask = torch.ones(
+                    q_len, k_len, dtype=torch.bool, device=x.device,
+                ).triu(diagonal=past_len + 1)
+
+        if use_cache:
+            attended, present_self_kv = self.self_attention(
+                x, tgt_padding_mask, attn_mask=causal_mask,
+                past_kv=past_self_kv, use_cache=True, position_ids=position_ids,
+            )
+        else:
+            attended = self.self_attention(
+                x, tgt_padding_mask, attn_mask=causal_mask,
+                past_kv=past_self_kv, position_ids=position_ids,
+            )
         x = self.residual1(x, attended)
-        context = self.cross_attention(x, src_padding_mask, context=memory)
+
+        if use_cache:
+            context, present_cross_kv = self.cross_attention(
+                x, src_padding_mask, context=memory, past_kv=past_cross_kv, use_cache=True,
+            )
+        else:
+            context = self.cross_attention(
+                x, src_padding_mask, context=memory, past_kv=past_cross_kv,
+            )
         x = self.residual2(x, context)
-        return self.residual3(x, self.feed_forward(x))
+        output = self.residual3(x, self.feed_forward(x))
+        if use_cache:
+            return output, (present_self_kv, present_cross_kv)
+        return output

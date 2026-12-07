@@ -4,11 +4,19 @@ import torch
 from torch import Tensor, nn
 from torch.nn import functional as F
 
+if __package__:
+    from .embeddings import RotaryEmbedding
+else:
+    from embeddings import RotaryEmbedding
+
 
 class MultiHeadAttention(nn.Module):
-    """Batch-first multi-head attention with optional cross-attention context."""
+    """Batch-first multi-head attention with optional cross-attention, RoPE, and KV cache."""
 
-    def __init__(self, d_model: int, num_heads: int, dropout: float = 0.0, *, freeze: bool = False):
+    def __init__(
+        self, d_model: int, num_heads: int, dropout: float = 0.0, *,
+        freeze: bool = False, use_rope: bool = False, max_len: int = 512,
+    ):
         super().__init__()
         if d_model < 1 or num_heads < 1:
             raise ValueError("d_model and num_heads must be positive")
@@ -21,6 +29,7 @@ class MultiHeadAttention(nn.Module):
         self.num_heads = num_heads
         self.head_dim = d_model // num_heads
         self.dropout = dropout
+        self.rope = RotaryEmbedding(self.head_dim, max_len=max_len) if use_rope else None
 
         self.qkv_proj = nn.Linear(d_model, 3 * d_model)
         self.out_proj = nn.Linear(d_model, d_model)
@@ -35,46 +44,65 @@ class MultiHeadAttention(nn.Module):
     def forward(
         self, x: Tensor, key_padding_mask: Tensor | None = None, *,
         context: Tensor | None = None, attn_mask: Tensor | None = None,
-    ) -> Tensor:
+        past_kv: tuple[Tensor, Tensor] | None = None,
+        use_cache: bool = False,
+        position_ids: Tensor | None = None,
+    ) -> Tensor | tuple[Tensor, tuple[Tensor, Tensor]]:
         """Use x for queries and context (default x) for keys and values.
 
         True in key_padding_mask (batch, key_len) skips a key for the whole example.
         True in attn_mask (query_len, key_len) skips a key for a specific query.
+        When use_cache=True, returns (output, (key, value)) for incremental/speculative decoding.
         """
         if x.ndim != 3 or x.size(-1) != self.d_model:
             raise ValueError(f"x must have shape (batch, query_len, {self.d_model})")
         batch_size, query_len, _ = x.shape
-        
-        if context is not None and (
-            context.ndim != 3 or context.size(0) != batch_size or context.size(-1) != self.d_model
-        ):
-            raise ValueError(f"context must have shape ({batch_size}, key_len, {self.d_model})")
-        key_len = query_len if context is None else context.size(1)
+
+        if context is None:
+            query, key, value = self.qkv_proj(x).chunk(3, dim=-1)
+            query = query.reshape(batch_size, query_len, self.num_heads, self.head_dim).transpose(1, 2)
+            key = key.reshape(batch_size, query_len, self.num_heads, self.head_dim).transpose(1, 2)
+            value = value.reshape(batch_size, query_len, self.num_heads, self.head_dim).transpose(1, 2)
+
+            if self.rope is not None:
+                past_len = 0 if past_kv is None else past_kv[0].size(2)
+                if position_ids is None:
+                    position_ids = torch.arange(past_len, past_len + query_len, device=x.device)
+                query = self.rope.apply(query, position_ids)
+                key = self.rope.apply(key, position_ids)
+
+            if past_kv is not None:
+                past_k, past_v = past_kv
+                key = torch.cat((past_k, key), dim=2)
+                value = torch.cat((past_v, value), dim=2)
+        else:
+            if context.ndim != 3 or context.size(0) != batch_size or context.size(-1) != self.d_model:
+                raise ValueError(f"context must have shape ({batch_size}, key_len, {self.d_model})")
+            weight, bias = self.qkv_proj.weight, self.qkv_proj.bias
+            query = F.linear(x, weight[:self.d_model], bias[:self.d_model])
+            query = query.reshape(batch_size, query_len, self.num_heads, self.head_dim).transpose(1, 2)
+            if past_kv is not None:
+                key, value = past_kv
+            else:
+                key_value = F.linear(context, weight[self.d_model:], bias[self.d_model:])
+                key, value = key_value.chunk(2, dim=-1)
+                ctx_len = context.size(1)
+                key = key.reshape(batch_size, ctx_len, self.num_heads, self.head_dim).transpose(1, 2)
+                value = value.reshape(batch_size, ctx_len, self.num_heads, self.head_dim).transpose(1, 2)
+
+        key_len = key.size(2)
 
         if key_padding_mask is not None:
             if key_padding_mask.dtype != torch.bool or key_padding_mask.shape != (batch_size, key_len):
                 raise ValueError("key_padding_mask must be a boolean tensor of shape (batch, key_len)")
         if attn_mask is not None:
-            if attn_mask.dtype != torch.bool or attn_mask.shape != (query_len, key_len):
-                raise ValueError("attn_mask must be a boolean tensor of shape (query_len, key_len)")
+            if attn_mask.dtype != torch.bool or attn_mask.shape[-2:] != (query_len, key_len):
+                raise ValueError("attn_mask must be a boolean tensor ending with shape (query_len, key_len)")
 
         blocked = attn_mask
         if key_padding_mask is not None:
             padding = key_padding_mask[:, None, None, :]
             blocked = padding if blocked is None else padding | blocked
-
-        if context is None:
-            query, key, value = self.qkv_proj(x).chunk(3, dim=-1)
-        else:
-            # The packed projection stores Q first, followed by K and V.
-            weight, bias = self.qkv_proj.weight, self.qkv_proj.bias
-            query = F.linear(x, weight[:self.d_model], bias[:self.d_model])
-            key_value = F.linear(context, weight[self.d_model:], bias[self.d_model:])
-            key, value = key_value.chunk(2, dim=-1)
-
-        query = query.reshape(batch_size, query_len, self.num_heads, self.head_dim).transpose(1, 2)
-        key = key.reshape(batch_size, key_len, self.num_heads, self.head_dim).transpose(1, 2)
-        value = value.reshape(batch_size, key_len, self.num_heads, self.head_dim).transpose(1, 2)
 
         compute_dtype = torch.promote_types(query.dtype, torch.float32)
         with torch.autocast(device_type=x.device.type, enabled=False):
@@ -93,7 +121,10 @@ class MultiHeadAttention(nn.Module):
             heads = (weights @ value.to(compute_dtype)).to(value.dtype)
 
         merged = heads.transpose(1, 2).reshape(batch_size, query_len, self.d_model)
-        return self.out_proj(merged)
+        output = self.out_proj(merged)
+        if use_cache:
+            return output, (key, value)
+        return output
 
 
 

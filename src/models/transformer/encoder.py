@@ -14,13 +14,15 @@ class Encoder(nn.Module):
 
     def __init__(
         self, d_model: int, num_heads: int, d_ff: int, num_layers: int,
-        dropout: float = 0.0, *, freeze: bool = False,
+        dropout: float = 0.0, *, freeze: bool = False, use_rope: bool = False, max_len: int = 512,
     ) -> None:
         super().__init__()
         if num_layers < 1:
             raise ValueError("num_layers must be positive")
         self.layers = nn.ModuleList(
-            EncoderBlock(d_model, num_heads, d_ff, dropout, freeze=freeze)
+            EncoderBlock(
+                d_model, num_heads, d_ff, dropout, freeze=freeze, use_rope=use_rope, max_len=max_len,
+            )
             for _ in range(num_layers)
         )
 

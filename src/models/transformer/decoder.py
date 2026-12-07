@@ -14,23 +14,43 @@ class Decoder(nn.Module):
 
     def __init__(
         self, d_model: int, num_heads: int, d_ff: int, num_layers: int,
-        dropout: float = 0.0, *, freeze: bool = False,
+        dropout: float = 0.0, *, freeze: bool = False, use_rope: bool = False, max_len: int = 512,
     ) -> None:
         super().__init__()
         if num_layers < 1:
             raise ValueError("num_layers must be positive")
         self.layers = nn.ModuleList(
-            DecoderBlock(d_model, num_heads, d_ff, dropout, freeze=freeze)
+            DecoderBlock(
+                d_model, num_heads, d_ff, dropout, freeze=freeze, use_rope=use_rope, max_len=max_len,
+            )
             for _ in range(num_layers)
         )
 
     def forward(
         self, x: Tensor, memory: Tensor, *, tgt_padding_mask: Tensor | None = None,
         src_padding_mask: Tensor | None = None, causal_mask: Tensor | None = None,
-    ) -> Tensor:
-        for layer in self.layers:
-            x = layer(
-                x, memory, tgt_padding_mask=tgt_padding_mask,
-                src_padding_mask=src_padding_mask, causal_mask=causal_mask,
-            )
+        past_kvs: list[tuple[tuple[Tensor, Tensor] | None, tuple[Tensor, Tensor] | None]] | None = None,
+        use_cache: bool = False,
+        position_ids: Tensor | None = None,
+    ) -> Tensor | tuple[Tensor, list[tuple[tuple[Tensor, Tensor], tuple[Tensor, Tensor]]]]:
+        present_kvs: list[tuple[tuple[Tensor, Tensor], tuple[Tensor, Tensor]]] = []
+        for idx, layer in enumerate(self.layers):
+            past_self_kv, past_cross_kv = (None, None) if past_kvs is None else past_kvs[idx]
+            if use_cache:
+                x, layer_kv = layer(
+                    x, memory, tgt_padding_mask=tgt_padding_mask,
+                    src_padding_mask=src_padding_mask, causal_mask=causal_mask,
+                    past_self_kv=past_self_kv, past_cross_kv=past_cross_kv,
+                    use_cache=True, position_ids=position_ids,
+                )
+                present_kvs.append(layer_kv)
+            else:
+                x = layer(
+                    x, memory, tgt_padding_mask=tgt_padding_mask,
+                    src_padding_mask=src_padding_mask, causal_mask=causal_mask,
+                    past_self_kv=past_self_kv, past_cross_kv=past_cross_kv,
+                    position_ids=position_ids,
+                )
+        if use_cache:
+            return x, present_kvs
         return x

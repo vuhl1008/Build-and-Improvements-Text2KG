@@ -13,9 +13,14 @@ from .layers import FeedForward, ResidualConnection
 
 class EncoderBlock(nn.Module):
     """A single encoder block for a Transformer model."""
-    def __init__(self, d_model: int, num_heads: int, d_ff: int, dropout: float = 0.0, *, freeze: bool = False):
+    def __init__(
+        self, d_model: int, num_heads: int, d_ff: int, dropout: float = 0.0, *,
+        freeze: bool = False, use_rope: bool = False, max_len: int = 512,
+    ):
         super().__init__()
-        self.self_attention = MultiHeadAttention(d_model, num_heads, dropout=dropout, freeze=freeze)
+        self.self_attention = MultiHeadAttention(
+            d_model, num_heads, dropout=dropout, freeze=freeze, use_rope=use_rope, max_len=max_len,
+        )
         self.residual1 = ResidualConnection(d_model, freeze=freeze)
         self.feed_forward = FeedForward(d_model, d_ff, dropout=dropout, freeze=freeze)
         self.residual2 = ResidualConnection(d_model, freeze=freeze)
