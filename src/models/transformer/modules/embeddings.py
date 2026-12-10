@@ -47,24 +47,77 @@ class PositionalEmbedding(nn.Module):
         encoding[:, 1::2] = angles[:, : d_model // 2].cos()
         self.register_buffer("encoding", encoding, persistent=False)
 
-    def forward(self, token_ids: Tensor) -> Tensor:
+    def forward(
+        self, token_ids: Tensor, *, offset: int = 0, position_ids: Tensor | None = None,
+    ) -> Tensor:
+        if position_ids is not None:
+            if position_ids.numel() > 0:
+                if position_ids.min().item() < 0 or position_ids.max().item() >= self.encoding.size(0):
+                    raise ValueError(f"position_ids must be in [0, {self.encoding.size(0)})")
+            return self.encoding[position_ids]
         seq_len = token_ids.size(-1)
-        if seq_len > self.encoding.size(0):
-            raise ValueError(f"Sequence length {seq_len} exceeds max_len {self.encoding.size(0)}")
-        return self.encoding[:seq_len].expand(*token_ids.shape, -1)
+        if offset < 0 or offset + seq_len > self.encoding.size(0):
+            raise ValueError(
+                f"Positions [{offset}, {offset + seq_len}) exceed max_len {self.encoding.size(0)}"
+            )
+        return self.encoding[offset : offset + seq_len].expand(*token_ids.shape, -1)
+
+
+class RotaryEmbedding(nn.Module):
+    """Apply Rotary Position Embedding (RoPE) to (batch, heads, seq_len, head_dim) tensors."""
+
+    def __init__(self, head_dim: int, max_len: int = 512, base: float = 10000.0):
+        super().__init__()
+        if head_dim < 2 or head_dim % 2 != 0:
+            raise ValueError(f"RoPE requires a positive even head_dim, got {head_dim}")
+        if max_len < 1:
+            raise ValueError("max_len must be positive")
+
+        inv_freq = 1.0 / (base ** (torch.arange(0, head_dim, 2, dtype=torch.float32) / head_dim))
+        positions = torch.arange(max_len, dtype=torch.float32)
+        freqs = torch.outer(positions, inv_freq)
+        self.register_buffer("cos", freqs.cos(), persistent=False)
+        self.register_buffer("sin", freqs.sin(), persistent=False)
+
+    def apply(self, x: Tensor, position_ids: Tensor) -> Tensor:
+        if position_ids.numel() > 0:
+            if position_ids.min().item() < 0 or position_ids.max().item() >= self.cos.size(0):
+                raise ValueError(f"position_ids must be in [0, {self.cos.size(0)})")
+        cos = self.cos[position_ids]
+        sin = self.sin[position_ids]
+        if position_ids.ndim == 1:
+            cos = cos[None, None, :, :]
+            sin = sin[None, None, :, :]
+        elif position_ids.ndim == 2:
+            cos = cos[:, None, :, :]
+            sin = sin[:, None, :, :]
+        else:
+            raise ValueError("position_ids must have shape (seq_len,) or (batch, seq_len)")
+
+        compute_dtype = torch.promote_types(x.dtype, torch.float32)
+        x_float = x.to(compute_dtype)
+        x1, x2 = x_float.chunk(2, dim=-1)
+        rotated = torch.cat((x1 * cos - x2 * sin, x1 * sin + x2 * cos), dim=-1)
+        return rotated.to(x.dtype)
 
 
 class TransformerEmbedding(nn.Module):
     def __init__(
         self, vocab_size: int, d_model: int, padding_idx: Optional[int] = None,
-        *, freeze: bool = False,
+        *, max_len: int = 512, use_rope: bool = False, freeze: bool = False,
     ):
         super().__init__()
+        self.use_rope = use_rope
         self.token_embedding = TokenEmbedding(vocab_size, d_model, padding_idx, freeze=freeze)
-        self.positional_embedding = PositionalEmbedding(d_model)
+        self.positional_embedding = None if use_rope else PositionalEmbedding(d_model, max_len=max_len)
 
-    def forward(self, token_ids: Tensor) -> Tensor:
-        return self.token_embedding(token_ids) + self.positional_embedding(token_ids)
+    def forward(
+        self, token_ids: Tensor, *, offset: int = 0, position_ids: Tensor | None = None,
+    ) -> Tensor:
+        tokens = self.token_embedding(token_ids)
+        if self.positional_embedding is None:
+            return tokens
+        return tokens + self.positional_embedding(token_ids, offset=offset, position_ids=position_ids)
 
 
 ## --------- TEST --------- ##

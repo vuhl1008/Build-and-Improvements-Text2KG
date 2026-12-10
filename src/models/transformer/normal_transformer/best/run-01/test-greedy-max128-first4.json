@@ -1,0 +1,130 @@
+{
+  "checkpoint": "/content/drive/MyDrive/Text2KG/runs/base-01/best.pt",
+  "epoch": 10,
+  "validation_loss": 0.12347893008064803,
+  "training_config": {
+    "raw_dir": "/content/text2kg/data/raw",
+    "run_dir": "/content/drive/MyDrive/Text2KG/runs/base-01",
+    "epochs": 10,
+    "batch_size": 16,
+    "vocab_size": 4096,
+    "max_len": 512,
+    "lr": 0.0001,
+    "seed": 42,
+    "limit_train": null,
+    "limit_validation": null,
+    "actual_vocab_size": 4096,
+    "encoder_layers": 6,
+    "decoder_layers": 6,
+    "d_model": 512,
+    "heads": 8,
+    "d_ff": 2048,
+    "dropout": 0.1,
+    "parameters": 46235648
+  },
+  "split": "test",
+  "limit": 4,
+  "batch_size": 8,
+  "decoding": "greedy",
+  "beam_size": 1,
+  "max_new_tokens": 128,
+  "lengths": {
+    "documents": 4,
+    "max_source_tokens_with_bos_eos": 72,
+    "max_target_tokens_with_eos": 121
+  },
+  "loss": 1.6741273113500292,
+  "metrics": {
+    "overall": {
+      "count": 4,
+      "micro_precision": 0.25,
+      "micro_recall": 0.2727272727272727,
+      "micro_f1": 0.2608695652173913,
+      "macro_f1": 0.2,
+      "exact_set_accuracy": 0.0,
+      "unparseable_rate": 0.0
+    },
+    "by_triple_count": {
+      "1": {
+        "count": 1,
+        "micro_precision": 0.0,
+        "micro_recall": 0.0,
+        "micro_f1": 0.0,
+        "macro_f1": 0.0,
+        "exact_set_accuracy": 0.0,
+        "unparseable_rate": 0.0
+      },
+      "2": {
+        "count": 1,
+        "micro_precision": 0.0,
+        "micro_recall": 0.0,
+        "micro_f1": 0.0,
+        "macro_f1": 0.0,
+        "exact_set_accuracy": 0.0,
+        "unparseable_rate": 0.0
+      },
+      ">=3": {
+        "count": 2,
+        "micro_precision": 0.42857142857142855,
+        "micro_recall": 0.375,
+        "micro_f1": 0.39999999999999997,
+        "macro_f1": 0.4,
+        "exact_set_accuracy": 0.0,
+        "unparseable_rate": 0.0
+      }
+    },
+    "by_domain": {
+      "Airport": {
+        "count": 1,
+        "micro_precision": 0.0,
+        "micro_recall": 0.0,
+        "micro_f1": 0.0,
+        "macro_f1": 0.0,
+        "exact_set_accuracy": 0.0,
+        "unparseable_rate": 0.0
+      },
+      "Astronaut": {
+        "count": 1,
+        "micro_precision": 0.0,
+        "micro_recall": 0.0,
+        "micro_f1": 0.0,
+        "macro_f1": 0.0,
+        "exact_set_accuracy": 0.0,
+        "unparseable_rate": 0.0
+      },
+      "Athlete": {
+        "count": 1,
+        "micro_precision": 0.5,
+        "micro_recall": 0.3333333333333333,
+        "micro_f1": 0.4,
+        "macro_f1": 0.4,
+        "exact_set_accuracy": 0.0,
+        "unparseable_rate": 0.0
+      },
+      "SportsTeam": {
+        "count": 1,
+        "micro_precision": 0.4,
+        "micro_recall": 0.4,
+        "micro_f1": 0.4000000000000001,
+        "macro_f1": 0.4,
+        "exact_set_accuracy": 0.0,
+        "unparseable_rate": 0.0
+      }
+    }
+  },
+  "hardware": {
+    "device": "cuda",
+    "cpu": "Intel(R) Xeon(R) CPU @ 2.00GHz",
+    "logical_cpus": 2,
+    "torch_threads": 1,
+    "ram_bytes": 13605810176,
+    "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "python": "3.13.18",
+    "torch": "2.14.1+cu130",
+    "gpu": "Tesla T4",
+    "vram_bytes": 15637086208,
+    "cuda": "13.0"
+  },
+  "decode_seconds": 4.128987954999502,
+  "elapsed_seconds": 5.796479046000059
+}

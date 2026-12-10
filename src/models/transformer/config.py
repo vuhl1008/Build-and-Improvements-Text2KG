@@ -26,6 +26,7 @@ class TrainConfig:
     learning_rate: float = 3e-4
     seed: int = 42
     eval_samples: int = 10
+    use_rope: bool = False
 
     def __post_init__(self) -> None:
         if self.vocab_size < 260:
@@ -52,4 +53,5 @@ def config_from_args() -> TrainConfig:
         parser.add_argument("--" + name.replace("_", "-"), type=int, default=getattr(defaults, name))
     parser.add_argument("--dropout", type=float, default=defaults.dropout)
     parser.add_argument("--learning-rate", type=float, default=defaults.learning_rate)
+    parser.add_argument("--use-rope", action="store_true", default=defaults.use_rope)
     return TrainConfig(**vars(parser.parse_args()))

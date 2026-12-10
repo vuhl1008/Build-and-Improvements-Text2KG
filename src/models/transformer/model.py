@@ -18,12 +18,19 @@ class Text2KGTransformer(nn.Module):
 
     def __init__(self, config: TrainConfig, vocab_size: int):
         super().__init__()
-        self.embedding = TransformerEmbedding(vocab_size, config.d_model, padding_idx=PAD_ID)
+        self.use_rope = config.use_rope
+        self.max_len = config.max_len
+        self.embedding = TransformerEmbedding(
+            vocab_size, config.d_model, padding_idx=PAD_ID,
+            max_len=config.max_len, use_rope=config.use_rope,
+        )
         self.encoder = Encoder(
-            config.d_model, config.num_heads, config.d_ff, config.num_layers, config.dropout
+            config.d_model, config.num_heads, config.d_ff, config.num_layers, config.dropout,
+            use_rope=config.use_rope, max_len=config.max_len,
         )
         self.decoder = Decoder(
-            config.d_model, config.num_heads, config.d_ff, config.num_layers, config.dropout
+            config.d_model, config.num_heads, config.d_ff, config.num_layers, config.dropout,
+            use_rope=config.use_rope, max_len=config.max_len,
         )
         for parameter in self.decoder.parameters():
             if parameter.ndim > 1:
@@ -44,17 +51,27 @@ class Text2KGTransformer(nn.Module):
             self,
             tgt: Tensor,
             memory: Tensor,
-            src_padding_mask: Tensor,
-            tgt_padding_mask: Tensor,
-            causal_mask: Tensor,
-        ) -> Tensor:
+            src_padding_mask: Tensor | None = None,
+            tgt_padding_mask: Tensor | None = None,
+            causal_mask: Tensor | None = None,
+            *,
+            past_kvs: list[tuple[tuple[Tensor, Tensor] | None, tuple[Tensor, Tensor] | None]] | None = None,
+            use_cache: bool = False,
+            offset: int = 0,
+            position_ids: Tensor | None = None,
+        ) -> Tensor | tuple[Tensor, list[tuple[tuple[Tensor, Tensor], tuple[Tensor, Tensor]]]]:
         """Attend to visible target tokens and non-padding source positions."""
+        if past_kvs is not None and offset == 0 and position_ids is None and past_kvs[0][0] is not None:
+            offset = past_kvs[0][0][0].size(2)
         return self.decoder(
-            self.embedding(tgt),
+            self.embedding(tgt, offset=offset, position_ids=position_ids),
             memory,
             causal_mask=causal_mask,
             tgt_padding_mask=tgt_padding_mask,
             src_padding_mask=src_padding_mask,
+            past_kvs=past_kvs,
+            use_cache=use_cache,
+            position_ids=position_ids,
         )
 
     def project(self, hidden: Tensor) -> Tensor:
