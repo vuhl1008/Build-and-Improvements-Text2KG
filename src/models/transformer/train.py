@@ -12,6 +12,7 @@ import torch
 from tokenizers import Tokenizer
 from torch import Tensor, nn
 from torch.utils.data import DataLoader
+from tqdm.auto import tqdm
 
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
@@ -24,6 +25,7 @@ from src.models.transformer.model import Text2KGTransformer
 def run_epoch(
     model: Text2KGTransformer, loader: DataLoader, device: torch.device,
     optimizer: torch.optim.Optimizer | None = None,
+    *, desc: str | None = None,
 ) -> float:
     """Return mean cross-entropy per non-padding target token."""
     training = optimizer is not None
@@ -31,8 +33,14 @@ def run_epoch(
     criterion = nn.CrossEntropyLoss(ignore_index=PAD_ID, reduction="sum")
     total_loss = 0.0
     total_tokens = 0
+    progress = tqdm(
+        loader,
+        desc=desc or ("train" if training else "val"),
+        leave=False,
+        dynamic_ncols=True,
+    )
     with torch.set_grad_enabled(training):
-        for batch in loader:
+        for batch in progress:
             token_count = batch["labels"].ne(PAD_ID).sum().item()
             batch = {key: value.to(device) for key, value in batch.items()}
             if training:
@@ -51,6 +59,7 @@ def run_epoch(
                 optimizer.step()
             total_loss += loss.item()
             total_tokens += token_count
+            progress.set_postfix(loss=f"{total_loss / total_tokens:.4f}")
     if total_tokens == 0:
         raise ValueError("Cannot run an epoch on an empty split")
     return total_loss / total_tokens
@@ -90,7 +99,7 @@ def write_evaluation(
     tokenizer: Tokenizer, indices: list[int], max_len: int, device: torch.device,
 ) -> None:
     with path.open("w", encoding="utf-8") as output:
-        for index in indices:
+        for index in tqdm(indices, desc="eval", leave=False, dynamic_ncols=True):
             example = dataset.examples[index]
             src = dataset[index]["src"].to(device)
             prediction = tokenizer.decode(greedy_decode(model, src, max_len), skip_special_tokens=False)
@@ -130,8 +139,14 @@ def train(config: TrainConfig) -> Path:
     checkpoint = run_dir / "best.pt"
     print(f"Training on {device}, writing to {run_dir}", flush=True)
     for epoch in range(1, config.epochs + 1):
-        train_loss = run_epoch(model, train_loader, device, optimizer)
-        validation_loss = run_epoch(model, validation_loader, device)
+        train_loss = run_epoch(
+            model, train_loader, device, optimizer,
+            desc=f"Epoch {epoch}/{config.epochs} [train]",
+        )
+        validation_loss = run_epoch(
+            model, validation_loader, device,
+            desc=f"Epoch {epoch}/{config.epochs} [val]",
+        )
         print(
             f"Epoch {epoch}/{config.epochs}  train_loss={train_loss:.4f}  "
             f"validation_loss={validation_loss:.4f}", flush=True,
