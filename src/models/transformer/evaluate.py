@@ -10,6 +10,7 @@ import argparse
 from dataclasses import fields
 import json
 import random
+import re
 import sys
 from pathlib import Path
 
@@ -30,6 +31,8 @@ from src.models.transformer.decoding import (
 from src.models.transformer.model import Text2KGTransformer
 
 Triple = tuple[str, str, str]
+# Consume quoted WebNLG literals and character references before matching separators.
+_GRAPH_PUNCTUATION = re.compile(r'"(?:\\.|[^"\\])*"|&(?:[A-Za-z][A-Za-z0-9]*|#\d+|#[xX][0-9a-fA-F]+);|;')
 
 
 def parse_triples(text: str) -> tuple[set[Triple], bool]:
@@ -40,7 +43,9 @@ def parse_triples(text: str) -> tuple[set[Triple], bool]:
 
     triples: set[Triple] = set()
     has_error = False
-    segments = [seg.strip() for seg in cleaned.split(";")]
+    boundaries = [m.start() for m in _GRAPH_PUNCTUATION.finditer(cleaned) if m.group() == ";"]
+    segments = [cleaned[left + 1:right].strip()
+                for left, right in zip([-1, *boundaries], [*boundaries, len(cleaned)])]
     for seg in segments:
         if not seg:
             has_error = True
@@ -107,10 +112,12 @@ def _summarize_bucket(pred_sets: list[set[Triple]], ref_sets: list[set[Triple]],
     }
 
 
-def compute_kg_metrics(predictions: list[str], references: list[str]) -> dict:
+def compute_kg_metrics(predictions: list[str], references: list[str], *, domains: list[str] | None = None) -> dict:
     """Compute FULL-TRIPLE Micro P/R/F1, Macro F1, Exact-set Accuracy, parse error, and 1/2/>=3 buckets."""
     if len(predictions) != len(references):
         raise ValueError("predictions and references must have the same length")
+    if domains is not None and len(domains) != len(references):
+        raise ValueError("domains and references must have the same length")
 
     pred_sets: list[set[Triple]] = []
     ref_sets: list[set[Triple]] = []
@@ -122,7 +129,8 @@ def compute_kg_metrics(predictions: list[str], references: list[str]) -> dict:
         ">=3": ([], [], []),
     }
 
-    for pred_text, ref_text in zip(predictions, references):
+    domain_buckets = {}
+    for i, (pred_text, ref_text) in enumerate(zip(predictions, references)):
         pred_set, err = parse_triples(pred_text)
         ref_set, _ = parse_triples(ref_text)
         pred_sets.append(pred_set)
@@ -134,14 +142,22 @@ def compute_kg_metrics(predictions: list[str], references: list[str]) -> dict:
         buckets[key][0].append(pred_set)
         buckets[key][1].append(ref_set)
         buckets[key][2].append(err)
+        if domains is not None:
+            preds, refs, errors = domain_buckets.setdefault(domains[i], ([], [], []))
+            preds.append(pred_set)
+            refs.append(ref_set)
+            errors.append(err)
 
-    return {
+    scores = {
         "overall": _summarize_bucket(pred_sets, ref_sets, parse_errors),
         "by_triple_count": {
             key: _summarize_bucket(p_list, r_list, e_list)
             for key, (p_list, r_list, e_list) in buckets.items()
         },
     }
+    if domains is not None:
+        scores["by_domain"] = {name: _summarize_bucket(*bucket) for name, bucket in sorted(domain_buckets.items())}
+    return scores
 
 
 def load_checkpoint(checkpoint_path: Path, device: torch.device) -> tuple[Text2KGTransformer, Tokenizer, TrainConfig]:
@@ -311,6 +327,12 @@ def _run_self_test() -> None:
     assert metrics["by_triple_count"]["1"]["exact_set_accuracy"] == 1.0
     assert metrics["by_triple_count"]["2"]["exact_set_accuracy"] == 1.0
     assert metrics["by_triple_count"][">=3"]["count"] == 1
+    literal_graph = 'A | name | "ST; HE4" ; B | offset | &minus;7'
+    literals, error = parse_triples(literal_graph)
+    assert not error and literals == {("A", "name", '"ST; HE4"'), ("B", "offset", "&minus;7")}
+    grouped = compute_kg_metrics([literal_graph, ""], [literal_graph, refs[0]], domains=["City", "Airport"])
+    assert grouped["by_domain"]["City"]["exact_set_accuracy"] == 1
+    assert grouped["by_domain"]["Airport"]["unparseable_rate"] == 1
     print("Self-test PASSED: parse_triples and compute_kg_metrics verified.")
 
 

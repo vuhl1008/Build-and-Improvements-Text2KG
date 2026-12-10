@@ -1,0 +1,265 @@
+{
+  "checkpoint": "/content/drive/MyDrive/Text2KG/runs/base-01/best.pt",
+  "epoch": 10,
+  "validation_loss": 0.12347893008064803,
+  "training_config": {
+    "raw_dir": "/content/text2kg/data/raw",
+    "run_dir": "/content/drive/MyDrive/Text2KG/runs/base-01",
+    "epochs": 10,
+    "batch_size": 16,
+    "vocab_size": 4096,
+    "max_len": 512,
+    "lr": 0.0001,
+    "seed": 42,
+    "limit_train": null,
+    "limit_validation": null,
+    "actual_vocab_size": 4096,
+    "encoder_layers": 6,
+    "decoder_layers": 6,
+    "d_model": 512,
+    "heads": 8,
+    "d_ff": 2048,
+    "dropout": 0.1,
+    "parameters": 46235648
+  },
+  "split": "test",
+  "limit": null,
+  "batch_size": 8,
+  "decoding": "greedy",
+  "beam_size": 1,
+  "max_new_tokens": 512,
+  "lengths": {
+    "documents": 1779,
+    "max_source_tokens_with_bos_eos": 140,
+    "max_target_tokens_with_eos": 252
+  },
+  "loss": 5.770452332649512,
+  "metrics": {
+    "overall": {
+      "count": 1779,
+      "micro_precision": 0.2250172294968987,
+      "micro_recall": 0.23160134775669444,
+      "micro_f1": 0.2282618194529407,
+      "macro_f1": 0.19052929145677922,
+      "exact_set_accuracy": 0.04328274311410905,
+      "unparseable_rate": 0.02304665542439573
+    },
+    "by_triple_count": {
+      "1": {
+        "count": 369,
+        "micro_precision": 0.019693654266958426,
+        "micro_recall": 0.024390243902439025,
+        "micro_f1": 0.02179176755447942,
+        "macro_f1": 0.024390243902439025,
+        "exact_set_accuracy": 0.024390243902439025,
+        "unparseable_rate": 0.018970189701897018
+      },
+      "2": {
+        "count": 349,
+        "micro_precision": 0.18160377358490565,
+        "micro_recall": 0.22063037249283668,
+        "micro_f1": 0.19922380336351875,
+        "macro_f1": 0.21289398280802288,
+        "exact_set_accuracy": 0.12034383954154727,
+        "unparseable_rate": 0.02005730659025788
+      },
+      ">=3": {
+        "count": 1061,
+        "micro_precision": 0.2540564569904423,
+        "micro_recall": 0.25,
+        "micro_f1": 0.25201190607430274,
+        "macro_f1": 0.24095344910613514,
+        "exact_set_accuracy": 0.024505183788878417,
+        "unparseable_rate": 0.02544769085768143
+      }
+    },
+    "by_domain": {
+      "Airport": {
+        "count": 95,
+        "micro_precision": 0.26959247648902823,
+        "micro_recall": 0.27044025157232704,
+        "micro_f1": 0.27001569858712715,
+        "macro_f1": 0.22472393103972058,
+        "exact_set_accuracy": 0.031578947368421054,
+        "unparseable_rate": 0.021052631578947368
+      },
+      "Artist": {
+        "count": 109,
+        "micro_precision": 0.17142857142857143,
+        "micro_recall": 0.1892744479495268,
+        "micro_f1": 0.17991004497751123,
+        "macro_f1": 0.17468326780253388,
+        "exact_set_accuracy": 0.07339449541284404,
+        "unparseable_rate": 0.027522935779816515
+      },
+      "Astronaut": {
+        "count": 82,
+        "micro_precision": 0.5094339622641509,
+        "micro_recall": 0.5328947368421053,
+        "micro_f1": 0.5209003215434084,
+        "macro_f1": 0.4414930597857427,
+        "exact_set_accuracy": 0.10975609756097561,
+        "unparseable_rate": 0.012195121951219513
+      },
+      "Athlete": {
+        "count": 50,
+        "micro_precision": 0.3660130718954248,
+        "micro_recall": 0.38620689655172413,
+        "micro_f1": 0.37583892617449666,
+        "macro_f1": 0.32417460317460317,
+        "exact_set_accuracy": 0.02,
+        "unparseable_rate": 0.0
+      },
+      "Building": {
+        "count": 46,
+        "micro_precision": 0.6170212765957447,
+        "micro_recall": 0.5523809523809524,
+        "micro_f1": 0.5829145728643217,
+        "macro_f1": 0.5936727523684048,
+        "exact_set_accuracy": 0.06521739130434782,
+        "unparseable_rate": 0.0
+      },
+      "CelestialBody": {
+        "count": 49,
+        "micro_precision": 0.0,
+        "micro_recall": 0.0,
+        "micro_f1": 0.0,
+        "macro_f1": 0.0,
+        "exact_set_accuracy": 0.0,
+        "unparseable_rate": 0.0
+      },
+      "City": {
+        "count": 83,
+        "micro_precision": 0.0,
+        "micro_recall": 0.0,
+        "micro_f1": 0.0,
+        "macro_f1": 0.0,
+        "exact_set_accuracy": 0.0,
+        "unparseable_rate": 0.024096385542168676
+      },
+      "ComicsCharacter": {
+        "count": 30,
+        "micro_precision": 0.6699029126213593,
+        "micro_recall": 0.6509433962264151,
+        "micro_f1": 0.6602870813397128,
+        "macro_f1": 0.6735714285714287,
+        "exact_set_accuracy": 0.13333333333333333,
+        "unparseable_rate": 0.0
+      },
+      "Company": {
+        "count": 66,
+        "micro_precision": 0.6402116402116402,
+        "micro_recall": 0.6173469387755102,
+        "micro_f1": 0.6285714285714286,
+        "macro_f1": 0.6099925327198055,
+        "exact_set_accuracy": 0.22727272727272727,
+        "unparseable_rate": 0.015151515151515152
+      },
+      "Film": {
+        "count": 264,
+        "micro_precision": 0.0,
+        "micro_recall": 0.0,
+        "micro_f1": 0.0,
+        "macro_f1": 0.0,
+        "exact_set_accuracy": 0.0,
+        "unparseable_rate": 0.026515151515151516
+      },
+      "Food": {
+        "count": 46,
+        "micro_precision": 0.6153846153846154,
+        "micro_recall": 0.5333333333333333,
+        "micro_f1": 0.5714285714285715,
+        "macro_f1": 0.6079520720825069,
+        "exact_set_accuracy": 0.15217391304347827,
+        "unparseable_rate": 0.0
+      },
+      "MeanOfTransportation": {
+        "count": 58,
+        "micro_precision": 0.4264705882352941,
+        "micro_recall": 0.3741935483870968,
+        "micro_f1": 0.3986254295532646,
+        "macro_f1": 0.3331691297208539,
+        "exact_set_accuracy": 0.13793103448275862,
+        "unparseable_rate": 0.0
+      },
+      "Monument": {
+        "count": 46,
+        "micro_precision": 0.6956521739130435,
+        "micro_recall": 0.6857142857142857,
+        "micro_f1": 0.6906474820143885,
+        "macro_f1": 0.7021753608710132,
+        "exact_set_accuracy": 0.10869565217391304,
+        "unparseable_rate": 0.0
+      },
+      "MusicalWork": {
+        "count": 290,
+        "micro_precision": 0.003289473684210526,
+        "micro_recall": 0.0036363636363636364,
+        "micro_f1": 0.0034542314335060447,
+        "macro_f1": 0.0051231527093596055,
+        "exact_set_accuracy": 0.0034482758620689655,
+        "unparseable_rate": 0.03103448275862069
+      },
+      "Politician": {
+        "count": 29,
+        "micro_precision": 0.5471698113207547,
+        "micro_recall": 0.5576923076923077,
+        "micro_f1": 0.5523809523809525,
+        "macro_f1": 0.5955291834602179,
+        "exact_set_accuracy": 0.13793103448275862,
+        "unparseable_rate": 0.0
+      },
+      "Scientist": {
+        "count": 259,
+        "micro_precision": 0.009876543209876543,
+        "micro_recall": 0.011251758087201125,
+        "micro_f1": 0.01051939513477975,
+        "macro_f1": 0.01152534723963295,
+        "exact_set_accuracy": 0.003861003861003861,
+        "unparseable_rate": 0.03474903474903475
+      },
+      "SportsTeam": {
+        "count": 44,
+        "micro_precision": 0.6105263157894737,
+        "micro_recall": 0.5714285714285714,
+        "micro_f1": 0.5903307888040713,
+        "macro_f1": 0.5737078577987671,
+        "exact_set_accuracy": 0.0,
+        "unparseable_rate": 0.0
+      },
+      "University": {
+        "count": 90,
+        "micro_precision": 0.41904761904761906,
+        "micro_recall": 0.3963963963963964,
+        "micro_f1": 0.4074074074074074,
+        "macro_f1": 0.32779621612954957,
+        "exact_set_accuracy": 0.07777777777777778,
+        "unparseable_rate": 0.03333333333333333
+      },
+      "WrittenWork": {
+        "count": 43,
+        "micro_precision": 0.04807692307692308,
+        "micro_recall": 0.04950495049504951,
+        "micro_f1": 0.04878048780487805,
+        "macro_f1": 0.053488372093023255,
+        "exact_set_accuracy": 0.023255813953488372,
+        "unparseable_rate": 0.09302325581395349
+      }
+    }
+  },
+  "hardware": {
+    "device": "cuda",
+    "cpu": "Intel(R) Xeon(R) CPU @ 2.00GHz",
+    "logical_cpus": 2,
+    "torch_threads": 1,
+    "ram_bytes": 13605810176,
+    "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "python": "3.13.18",
+    "torch": "2.14.1+cu130",
+    "gpu": "Tesla T4",
+    "vram_bytes": 15637086208,
+    "cuda": "13.0"
+  },
+  "decode_seconds": 193.92020919800007,
+  "elapsed_seconds": 204.49759137499996
+}
