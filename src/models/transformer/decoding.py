@@ -48,6 +48,12 @@ def truncate_past_kvs(past_kvs: PastKVs, valid_len: int) -> PastKVs:
         truncated.append(((self_k[:, :, :valid_len, :], self_v[:, :, :valid_len, :]), cross_kv))
     return truncated
 
+# Đo thời gian trên cpu chính xác
+def _sync_device(device: torch.device) -> None:
+    """Wait for queued CUDA kernels to finish so wall-clock latency is accurate on GPU."""
+    if device.type == "cuda":
+        torch.cuda.synchronize(device)
+
 
 def _greedy_next_ids(model: Text2KGTransformer, hidden: Tensor) -> Tensor:
     logits = model.project(hidden)
@@ -56,11 +62,52 @@ def _greedy_next_ids(model: Text2KGTransformer, hidden: Tensor) -> Tensor:
 
 
 @torch.inference_mode()
+def greedy_decode_uncached(
+    model: Text2KGTransformer, src: Tensor, max_len: int,
+) -> tuple[list[int], DecodeStats]:
+    """Baseline autoregressive greedy decoding without KV cache (recomputes prefix every step)."""
+    model.eval()
+    _sync_device(src.device)
+    start = time.perf_counter()
+
+    src_batch = src.unsqueeze(0)
+    src_padding_mask = src_batch.eq(PAD_ID)
+    memory = model.encode(src_batch, src_padding_mask)
+
+    tgt = src_batch.new_full((1, 1), BOS_ID)
+    causal_mask = torch.ones(max_len, max_len, dtype=torch.bool, device=src.device).triu(1)
+    passes = 0
+
+    for _ in range(max_len):
+        length = tgt.size(1)
+        hidden = model.decode(
+            tgt, memory, src_padding_mask=src_padding_mask,
+            tgt_padding_mask=tgt.eq(PAD_ID), causal_mask=causal_mask[:length, :length],
+        )
+        passes += 1
+        next_id = _greedy_next_ids(model, hidden[:, -1:])
+        if next_id.item() == EOS_ID:
+            break
+        tgt = torch.cat((tgt, next_id), dim=1)
+
+    _sync_device(src.device)
+    elapsed_ms = (time.perf_counter() - start) * 1000.0
+    generated = tgt[0, 1:].tolist()
+    stats = DecodeStats(
+        tokens_generated=len(generated),
+        target_passes=passes,
+        elapsed_ms=elapsed_ms,
+    )
+    return generated, stats
+
+
+@torch.inference_mode()
 def greedy_decode_cached(
     model: Text2KGTransformer, src: Tensor, max_len: int,
 ) -> tuple[list[int], DecodeStats]:
     """Autoregressive greedy decoding using self-attention and cross-attention KV caches."""
     model.eval()
+    _sync_device(src.device)
     start = time.perf_counter()
 
     src_batch = src.unsqueeze(0)
@@ -85,6 +132,7 @@ def greedy_decode_cached(
         generated.append(token)
         next_token = next_id
 
+    _sync_device(src.device)
     elapsed_ms = (time.perf_counter() - start) * 1000.0
     stats = DecodeStats(
         tokens_generated=len(generated),
@@ -146,6 +194,7 @@ def speculative_decode_pld(
     Produces the exact same token sequence as greedy_decode / greedy_decode_cached.
     """
     model.eval()
+    _sync_device(src.device)
     start = time.perf_counter()
 
     src_batch = src.unsqueeze(0)
@@ -162,7 +211,7 @@ def speculative_decode_pld(
 
     while len(generated) - 1 < max_len:
         # Invariant: past_kvs holds keys/values for generated[:-1] (length = past_len).
-        # generated[-1] is the last confirmed token not yet fed into the decoder.
+        # generated[-1] is the last c onfirmed token not yet fed into the decoder.
         past_len = len(generated) - 1
         remaining_slots = max_len - past_len  # >= 1
         max_draft = min(gamma, remaining_slots - 1)
@@ -211,6 +260,7 @@ def speculative_decode_pld(
             # past_kvs already has length past_len + k + 1 == len(generated) - 1.
 
     content_ids = generated[1:max_len + 1]
+    _sync_device(src.device)
     elapsed_ms = (time.perf_counter() - start) * 1000.0
     stats = DecodeStats(
         tokens_generated=len(content_ids),
