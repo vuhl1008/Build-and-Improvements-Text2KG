@@ -17,18 +17,19 @@ class DecoderBlock(nn.Module):
 
     def __init__(
         self, d_model: int, num_heads: int, d_ff: int, dropout: float = 0.0, *,
-        freeze: bool = False, use_rope: bool = False, max_len: int = 512,
+        freeze: bool = False, use_rope: bool = False, max_len: int = 512, pre_norm: bool = False,
     ):
         super().__init__()
+        self.pre_norm = pre_norm
         # RoPE is applied only to self-attention, never cross-attention.
         self.self_attention = MultiHeadAttention(
             d_model, num_heads, dropout=dropout, freeze=freeze, use_rope=use_rope, max_len=max_len,
         )
-        self.residual1 = ResidualConnection(d_model, freeze=freeze)
+        self.residual1 = ResidualConnection(d_model, dropout=dropout, freeze=freeze)
         self.cross_attention = MultiHeadAttention(d_model, num_heads, dropout=dropout, freeze=freeze)
-        self.residual2 = ResidualConnection(d_model, freeze=freeze)
+        self.residual2 = ResidualConnection(d_model, dropout=dropout, freeze=freeze)
         self.feed_forward = FeedForward(d_model, d_ff, dropout=dropout, freeze=freeze)
-        self.residual3 = ResidualConnection(d_model, freeze=freeze)
+        self.residual3 = ResidualConnection(d_model, dropout=dropout, freeze=freeze)
 
     def forward(
         self, x: Tensor, memory: Tensor, *, tgt_padding_mask: Tensor | None = None,
@@ -48,28 +49,33 @@ class DecoderBlock(nn.Module):
                     q_len, k_len, dtype=torch.bool, device=x.device,
                 ).triu(diagonal=past_len + 1)
 
+        self_in = self.residual1.layer_norm(x) if self.pre_norm else x
         if use_cache:
             attended, present_self_kv = self.self_attention(
-                x, tgt_padding_mask, attn_mask=causal_mask,
+                self_in, tgt_padding_mask, attn_mask=causal_mask,
                 past_kv=past_self_kv, use_cache=True, position_ids=position_ids,
             )
         else:
             attended = self.self_attention(
-                x, tgt_padding_mask, attn_mask=causal_mask,
+                self_in, tgt_padding_mask, attn_mask=causal_mask,
                 past_kv=past_self_kv, position_ids=position_ids,
             )
-        x = self.residual1(x, attended)
+        x = (x + self.residual1.dropout(attended)) if self.pre_norm else self.residual1(x, attended)
 
+        cross_in = self.residual2.layer_norm(x) if self.pre_norm else x
         if use_cache:
             context, present_cross_kv = self.cross_attention(
-                x, src_padding_mask, context=memory, past_kv=past_cross_kv, use_cache=True,
+                cross_in, src_padding_mask, context=memory, past_kv=past_cross_kv, use_cache=True,
             )
         else:
             context = self.cross_attention(
-                x, src_padding_mask, context=memory, past_kv=past_cross_kv,
+                cross_in, src_padding_mask, context=memory, past_kv=past_cross_kv,
             )
-        x = self.residual2(x, context)
-        output = self.residual3(x, self.feed_forward(x))
+        x = (x + self.residual2.dropout(context)) if self.pre_norm else self.residual2(x, context)
+
+        ff_in = self.residual3.layer_norm(x) if self.pre_norm else x
+        ff_out = self.feed_forward(ff_in)
+        output = (x + self.residual3.dropout(ff_out)) if self.pre_norm else self.residual3(x, ff_out)
         if use_cache:
             return output, (present_self_kv, present_cross_kv)
         return output

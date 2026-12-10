@@ -49,13 +49,14 @@ class ProjectionLayer(nn.Module):
 
 
 class ResidualConnection(nn.Module):
-    """Residual connection with optional layer normalization."""
-    def __init__(self, d_model: int, eps: float = 1e-5, *, freeze: bool = False):
+    """Residual connection with dropout and layer normalization."""
+    def __init__(self, d_model: int, eps: float = 1e-5, dropout: float = 0.0, *, freeze: bool = False):
         super().__init__()
         self.layer_norm = LayerNorm(d_model, eps=eps, freeze=freeze)
+        self.dropout = nn.Dropout(dropout)
 
     def forward(self, x: Tensor, sublayer_output: Tensor) -> Tensor:
-        return self.layer_norm(x + sublayer_output)
+        return self.layer_norm(x + self.dropout(sublayer_output))
 
 
 if __name__ == "__main__":

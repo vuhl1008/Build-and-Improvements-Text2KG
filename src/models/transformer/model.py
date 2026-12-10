@@ -19,23 +19,29 @@ class Text2KGTransformer(nn.Module):
     def __init__(self, config: TrainConfig, vocab_size: int):
         super().__init__()
         self.use_rope = config.use_rope
+        self.pre_norm = config.pre_norm
+        self.tie_weights = config.tie_weights
         self.max_len = config.max_len
         self.embedding = TransformerEmbedding(
             vocab_size, config.d_model, padding_idx=PAD_ID,
             max_len=config.max_len, use_rope=config.use_rope,
         )
+        self.emb_dropout = nn.Dropout(config.dropout)
         self.encoder = Encoder(
             config.d_model, config.num_heads, config.d_ff, config.num_layers, config.dropout,
-            use_rope=config.use_rope, max_len=config.max_len,
+            use_rope=config.use_rope, max_len=config.max_len, pre_norm=config.pre_norm,
         )
         self.decoder = Decoder(
             config.d_model, config.num_heads, config.d_ff, config.num_layers, config.dropout,
-            use_rope=config.use_rope, max_len=config.max_len,
+            use_rope=config.use_rope, max_len=config.max_len, pre_norm=config.pre_norm,
         )
-        for parameter in self.decoder.parameters():
-            if parameter.ndim > 1:
-                nn.init.xavier_uniform_(parameter)
+        for module in (self.encoder, self.decoder):
+            for parameter in module.parameters():
+                if parameter.ndim > 1:
+                    nn.init.xavier_uniform_(parameter)
         self.projection = ProjectionLayer(config.d_model, vocab_size)
+        if config.tie_weights:
+            self.projection.proj.weight = self.embedding.token_embedding.embedding.weight
 
     def encode(
             self,
@@ -43,7 +49,7 @@ class Text2KGTransformer(nn.Module):
             src_padding_mask: Tensor
         ) -> Tensor:
         return self.encoder(
-            self.embedding(src), 
+            self.emb_dropout(self.embedding(src)),
             src_padding_mask
         )
 
@@ -64,7 +70,7 @@ class Text2KGTransformer(nn.Module):
         if past_kvs is not None and offset == 0 and position_ids is None and past_kvs[0][0] is not None:
             offset = past_kvs[0][0][0].size(2)
         return self.decoder(
-            self.embedding(tgt, offset=offset, position_ids=position_ids),
+            self.emb_dropout(self.embedding(tgt, offset=offset, position_ids=position_ids)),
             memory,
             causal_mask=causal_mask,
             tgt_padding_mask=tgt_padding_mask,

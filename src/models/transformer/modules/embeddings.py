@@ -14,6 +14,11 @@ class TokenEmbedding(nn.Module):
     ):
         super().__init__()
         self.embedding = nn.Embedding(vocab_size, d_model, padding_idx=padding_idx)
+        # Scale init by 1/sqrt(d_model) so output after * sqrt(d_model) has unit std.
+        nn.init.normal_(self.embedding.weight, mean=0.0, std=d_model ** -0.5)
+        if padding_idx is not None:
+            with torch.no_grad():
+                self.embedding.weight[padding_idx].zero_()
         self.scale = math.sqrt(d_model)
         self.set_frozen(freeze)
 

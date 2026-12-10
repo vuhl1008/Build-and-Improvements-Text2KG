@@ -27,6 +27,12 @@ class TrainConfig:
     seed: int = 42
     eval_samples: int = 10
     use_rope: bool = False
+    pre_norm: bool = False
+    tie_weights: bool = False
+    warmup_ratio: float = 0.1
+    label_smoothing: float = 0.1
+    grad_clip: float = 1.0
+    weight_decay: float = 0.01
 
     def __post_init__(self) -> None:
         if self.vocab_size < 260:
@@ -41,6 +47,12 @@ class TrainConfig:
             raise ValueError("dropout must be in [0, 1) and learning_rate must be positive")
         if self.eval_samples < 0:
             raise ValueError("eval_samples must be nonnegative")
+        if not 0.0 <= self.warmup_ratio < 1.0:
+            raise ValueError("warmup_ratio must be in [0, 1)")
+        if not 0.0 <= self.label_smoothing < 1.0:
+            raise ValueError("label_smoothing must be in [0, 1)")
+        if self.grad_clip < 0.0 or self.weight_decay < 0.0:
+            raise ValueError("grad_clip and weight_decay must be nonnegative")
 
 
 def config_from_args() -> TrainConfig:
@@ -53,5 +65,11 @@ def config_from_args() -> TrainConfig:
         parser.add_argument("--" + name.replace("_", "-"), type=int, default=getattr(defaults, name))
     parser.add_argument("--dropout", type=float, default=defaults.dropout)
     parser.add_argument("--learning-rate", type=float, default=defaults.learning_rate)
+    parser.add_argument("--warmup-ratio", type=float, default=defaults.warmup_ratio)
+    parser.add_argument("--label-smoothing", type=float, default=defaults.label_smoothing)
+    parser.add_argument("--grad-clip", type=float, default=defaults.grad_clip)
+    parser.add_argument("--weight-decay", type=float, default=defaults.weight_decay)
     parser.add_argument("--use-rope", action="store_true", default=defaults.use_rope)
+    parser.add_argument("--pre-norm", action="store_true", default=defaults.pre_norm)
+    parser.add_argument("--tie-weights", action="store_true", default=defaults.tie_weights)
     return TrainConfig(**vars(parser.parse_args()))
