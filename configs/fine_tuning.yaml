@@ -8,11 +8,14 @@ model:
 dataset:
   raw_dir: data/raw
   processed_dir: data/processed
+  results: data/evaluation
+  dpo_data: [data/dpo_dataset/candidates, data/dpo_dataset/preference_pairs]
   splits: [train, validation, test]
   seed: 42
 
 training:
-  output_dir: outputs/Qwen-text2kg-lora
+  output_dir_sft: outputs/Qwen-text2kg-lora
+  output_dir_dpo: outputs/Qwen-text2kg-dpo
   learning_rate: 0.0001
   num_train_epochs: 2
   per_device_train_batch_size: 4
@@ -26,11 +29,20 @@ training:
   seed: 42
 
 lora:
-  r: 16
-  alpha: 8
+  r: 8
+  alpha: 16
   dropout: 0.1
   target_modules: [q_proj, v_proj, k_proj, o_proj]
 
 generation:
-  max_new_tokens: 100
-  num_beams: 3
+num_ans = 3
+max_tokens = 256
+temperature = [0.0, 0.8]
+max_lora_rank = 8
+max_loras = 2
+gpu_memory_utilization=0.85,
+max_model_len=1024
+top_p = 0.9
+
+results:
+output_dir_pred: outputs/predict
