@@ -15,18 +15,23 @@ class EncoderBlock(nn.Module):
     """A single encoder block for a Transformer model."""
     def __init__(
         self, d_model: int, num_heads: int, d_ff: int, dropout: float = 0.0, *,
-        freeze: bool = False, use_rope: bool = False, max_len: int = 512,
+        freeze: bool = False, use_rope: bool = False, max_len: int = 512, pre_norm: bool = False,
     ):
         super().__init__()
+        self.pre_norm = pre_norm
         self.self_attention = MultiHeadAttention(
             d_model, num_heads, dropout=dropout, freeze=freeze, use_rope=use_rope, max_len=max_len,
         )
-        self.residual1 = ResidualConnection(d_model, freeze=freeze)
+        self.residual1 = ResidualConnection(d_model, dropout=dropout, freeze=freeze)
         self.feed_forward = FeedForward(d_model, d_ff, dropout=dropout, freeze=freeze)
-        self.residual2 = ResidualConnection(d_model, freeze=freeze)
+        self.residual2 = ResidualConnection(d_model, dropout=dropout, freeze=freeze)
 
     def forward(self, x: torch.Tensor, key_padding_mask: torch.Tensor | None = None) -> torch.Tensor:
         """Return (batch, seq_len, d_model). True in the (batch, seq_len) mask skips a key."""
+        if self.pre_norm:
+            x = x + self.residual1.dropout(self.self_attention(self.residual1.layer_norm(x), key_padding_mask))
+            x = x + self.residual2.dropout(self.feed_forward(self.residual2.layer_norm(x)))
+            return x
         attn_output = self.self_attention(x, key_padding_mask)
         x = self.residual1(x, attn_output)
         ff_output = self.feed_forward(x)

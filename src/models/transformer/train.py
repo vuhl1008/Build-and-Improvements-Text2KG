@@ -12,6 +12,7 @@ import torch
 from tokenizers import Tokenizer
 from torch import Tensor, nn
 from torch.utils.data import DataLoader
+from tqdm.auto import tqdm
 
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
@@ -21,18 +22,50 @@ from src.models.transformer.dataset import Text2KGDataset, collate_batch, load_e
 from src.models.transformer.model import Text2KGTransformer
 
 
+def _build_scheduler(
+    optimizer: torch.optim.Optimizer, total_steps: int, warmup_ratio: float, min_lr_ratio: float = 0.05,
+) -> torch.optim.lr_scheduler.LambdaLR:
+    """Linear warmup followed by cosine decay down to min_lr_ratio * base_lr."""
+    warmup_steps = max(1, int(total_steps * warmup_ratio)) if warmup_ratio > 0 else 0
+
+    def lr_lambda(step: int) -> float:
+        if warmup_steps > 0 and step < warmup_steps:
+            return float(step + 1) / float(warmup_steps)
+        if total_steps <= warmup_steps:
+            return 1.0
+        progress = min(1.0, float(step - warmup_steps) / float(max(1, total_steps - warmup_steps)))
+        cosine = 0.5 * (1.0 + math.cos(math.pi * progress))
+        return min_lr_ratio + (1.0 - min_lr_ratio) * cosine
+
+    return torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda)
+
+
 def run_epoch(
     model: Text2KGTransformer, loader: DataLoader, device: torch.device,
     optimizer: torch.optim.Optimizer | None = None,
+    *,
+    scheduler: torch.optim.lr_scheduler.LRScheduler | None = None,
+    label_smoothing: float = 0.0,
+    grad_clip: float = 0.0,
+    desc: str | None = None,
 ) -> float:
     """Return mean cross-entropy per non-padding target token."""
     training = optimizer is not None
     model.train(training)
-    criterion = nn.CrossEntropyLoss(ignore_index=PAD_ID, reduction="sum")
+    criterion = nn.CrossEntropyLoss(
+        ignore_index=PAD_ID, reduction="sum",
+        label_smoothing=label_smoothing if training else 0.0,
+    )
     total_loss = 0.0
     total_tokens = 0
+    progress = tqdm(
+        loader,
+        desc=desc or ("train" if training else "val"),
+        leave=False,
+        dynamic_ncols=True,
+    )
     with torch.set_grad_enabled(training):
-        for batch in loader:
+        for batch in progress:
             token_count = batch["labels"].ne(PAD_ID).sum().item()
             batch = {key: value.to(device) for key, value in batch.items()}
             if training:
@@ -48,9 +81,17 @@ def run_epoch(
             loss = criterion(logits.flatten(0, 1), batch["labels"].flatten())
             if training:
                 (loss / token_count).backward()
+                if grad_clip > 0:
+                    nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
                 optimizer.step()
+                if scheduler is not None:
+                    scheduler.step()
             total_loss += loss.item()
             total_tokens += token_count
+            postfix = {"loss": f"{total_loss / total_tokens:.4f}"}
+            if training:
+                postfix["lr"] = f"{optimizer.param_groups[0]['lr']:.2e}"
+            progress.set_postfix(postfix)
     if total_tokens == 0:
         raise ValueError("Cannot run an epoch on an empty split")
     return total_loss / total_tokens
@@ -90,7 +131,7 @@ def write_evaluation(
     tokenizer: Tokenizer, indices: list[int], max_len: int, device: torch.device,
 ) -> None:
     with path.open("w", encoding="utf-8") as output:
-        for index in indices:
+        for index in tqdm(indices, desc="eval", leave=False, dynamic_ncols=True):
             example = dataset.examples[index]
             src = dataset[index]["src"].to(device)
             prediction = tokenizer.decode(greedy_decode(model, src, max_len), skip_special_tokens=False)
@@ -119,7 +160,15 @@ def train(config: TrainConfig) -> Path:
     )
     vocab_size = tokenizer.get_vocab_size()
     model = Text2KGTransformer(config, vocab_size).to(device)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=config.learning_rate)
+    optimizer = torch.optim.AdamW(
+        model.parameters(),
+        lr=config.learning_rate,
+        betas=(0.9, 0.98),
+        eps=1e-9,
+        weight_decay=config.weight_decay,
+    )
+    total_steps = len(train_loader) * config.epochs
+    scheduler = _build_scheduler(optimizer, total_steps, config.warmup_ratio)
 
     config.output_dir.mkdir(parents=True, exist_ok=True)
     run_dir = Path(mkdtemp(dir=config.output_dir, prefix="run-"))
@@ -128,13 +177,32 @@ def train(config: TrainConfig) -> Path:
     settings.update(raw_dir=str(config.raw_dir), output_dir=str(config.output_dir))
     best_loss = math.inf
     checkpoint = run_dir / "best.pt"
+    history: list[dict[str, float | int]] = []
+    history_path = run_dir / "history.json"
     print(f"Training on {device}, writing to {run_dir}", flush=True)
     for epoch in range(1, config.epochs + 1):
-        train_loss = run_epoch(model, train_loader, device, optimizer)
-        validation_loss = run_epoch(model, validation_loader, device)
+        train_loss = run_epoch(
+            model, train_loader, device, optimizer,
+            scheduler=scheduler,
+            label_smoothing=config.label_smoothing,
+            grad_clip=config.grad_clip,
+            desc=f"Epoch {epoch}/{config.epochs} [train]",
+        )
+        validation_loss = run_epoch(
+            model, validation_loader, device,
+            desc=f"Epoch {epoch}/{config.epochs} [val]",
+        )
+        current_lr = optimizer.param_groups[0]["lr"]
+        history.append({
+            "epoch": epoch,
+            "train_loss": train_loss,
+            "validation_loss": validation_loss,
+            "lr": current_lr,
+        })
+        history_path.write_text(json.dumps(history, indent=2), encoding="utf-8")
         print(
             f"Epoch {epoch}/{config.epochs}  train_loss={train_loss:.4f}  "
-            f"validation_loss={validation_loss:.4f}", flush=True,
+            f"validation_loss={validation_loss:.4f}  lr={current_lr:.2e}", flush=True,
         )
         if not math.isfinite(validation_loss):
             raise FloatingPointError(f"Non-finite validation loss at epoch {epoch}")

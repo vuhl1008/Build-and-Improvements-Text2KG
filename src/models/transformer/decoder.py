@@ -7,6 +7,7 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from src.models.transformer.modules.decoder_block import DecoderBlock
+from src.models.transformer.modules.layers import LayerNorm
 
 
 class Decoder(nn.Module):
@@ -14,17 +15,20 @@ class Decoder(nn.Module):
 
     def __init__(
         self, d_model: int, num_heads: int, d_ff: int, num_layers: int,
-        dropout: float = 0.0, *, freeze: bool = False, use_rope: bool = False, max_len: int = 512,
+        dropout: float = 0.0, *, freeze: bool = False, use_rope: bool = False,
+        max_len: int = 512, pre_norm: bool = False,
     ) -> None:
         super().__init__()
         if num_layers < 1:
             raise ValueError("num_layers must be positive")
         self.layers = nn.ModuleList(
             DecoderBlock(
-                d_model, num_heads, d_ff, dropout, freeze=freeze, use_rope=use_rope, max_len=max_len,
+                d_model, num_heads, d_ff, dropout, freeze=freeze,
+                use_rope=use_rope, max_len=max_len, pre_norm=pre_norm,
             )
             for _ in range(num_layers)
         )
+        self.final_norm = LayerNorm(d_model, freeze=freeze) if pre_norm else None
 
     def forward(
         self, x: Tensor, memory: Tensor, *, tgt_padding_mask: Tensor | None = None,
@@ -51,6 +55,8 @@ class Decoder(nn.Module):
                     past_self_kv=past_self_kv, past_cross_kv=past_cross_kv,
                     position_ids=position_ids,
                 )
+        if self.final_norm is not None:
+            x = self.final_norm(x)
         if use_cache:
             return x, present_kvs
         return x

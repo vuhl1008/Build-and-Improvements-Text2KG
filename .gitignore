@@ -2,4 +2,4 @@
 /data/
 /cache/
 **/__pycache__/
-best.pt
+*.pt
