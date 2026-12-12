@@ -1,0 +1,111 @@
+{
+  "config": {
+    "raw_dir": "/content/text2kg/data/raw",
+    "run_dir": "/content/drive/MyDrive/Text2KG/runs/base-01",
+    "epochs": 10,
+    "batch_size": 16,
+    "vocab_size": 4096,
+    "max_len": 512,
+    "lr": 0.0001,
+    "seed": 42,
+    "limit_train": null,
+    "limit_validation": null,
+    "actual_vocab_size": 4096,
+    "encoder_layers": 6,
+    "decoder_layers": 6,
+    "d_model": 512,
+    "heads": 8,
+    "d_ff": 2048,
+    "dropout": 0.1,
+    "parameters": 46235648
+  },
+  "hardware": {
+    "device": "cuda",
+    "cpu": "Intel(R) Xeon(R) CPU @ 2.00GHz",
+    "logical_cpus": 2,
+    "torch_threads": 1,
+    "ram_bytes": 13605810176,
+    "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "python": "3.13.18",
+    "torch": "2.14.1+cu130",
+    "gpu": "Tesla T4",
+    "vram_bytes": 15637086208,
+    "cuda": "13.0"
+  },
+  "train": {
+    "documents": 35426,
+    "max_source_tokens_with_bos_eos": 159,
+    "max_target_tokens_with_eos": 173
+  },
+  "validation": {
+    "documents": 1667,
+    "max_source_tokens_with_bos_eos": 111,
+    "max_target_tokens_with_eos": 137
+  },
+  "epochs": [
+    {
+      "epoch": 1,
+      "train_loss": 2.7112332986632244,
+      "validation_loss": 0.9418754590428944,
+      "seconds": 319.774395176
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.6536193793148264,
+      "validation_loss": 0.3382348183482798,
+      "seconds": 325.1668792920001
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.2881095039911709,
+      "validation_loss": 0.2190832900339118,
+      "seconds": 324.5003630409999
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.18142013762436865,
+      "validation_loss": 0.16644499148855593,
+      "seconds": 324.08580942899994
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.13563374943934922,
+      "validation_loss": 0.14253158465885765,
+      "seconds": 324.2198077920002
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.10843521658802265,
+      "validation_loss": 0.13644829261078215,
+      "seconds": 323.060740292
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.09236376241434145,
+      "validation_loss": 0.13356771602183165,
+      "seconds": 322.908779678
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.07980405948530887,
+      "validation_loss": 0.12668265202373347,
+      "seconds": 322.9437567109999
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.07100587987696476,
+      "validation_loss": 0.12846290444549796,
+      "seconds": 323.7053941690001
+    },
+    {
+      "epoch": 10,
+      "train_loss": 0.06401223543634164,
+      "validation_loss": 0.12347893008064803,
+      "seconds": 321.03551819600034
+    }
+  ],
+  "loss": "mean cross-entropy per non-PAD target token",
+  "best_epoch": 10,
+  "best_validation_loss": 0.12347893008064803,
+  "elapsed_seconds": 3257.816226052
+}

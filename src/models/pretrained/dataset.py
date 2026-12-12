@@ -1,17 +1,44 @@
 from src.models.pretrained.prompt import SYSTEM_PROMPT
 
+def tokenize_example(example, tokenizer, max_length=384):
+    prompt_messages = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": example["input"]},
+    ]
 
-def format_for_sft(dataset):
-    """Add the chat representation expected by TRL to shared text/triples."""
-    def convert(example):
-        return {
-            "messages": [
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": example["input"]},
-                {"role": "assistant", "content": example["target"]},
-            ]
-        }
+    full_messages = prompt_messages + [
+        {"role": "assistant", "content": example["target"]},
+    ]
 
-    return dataset.map(convert, remove_columns=dataset.column_names)
+    prompt_text = tokenizer.apply_chat_template(
+        prompt_messages, tokenize=False, add_generation_prompt=True,
+    )
+
+    full_text = tokenizer.apply_chat_template(
+        full_messages, tokenize=False, add_generation_prompt=False,
+    )
+
+    prompt_ids = tokenizer(prompt_text, add_special_tokens=False)["input_ids"]
+    full_ids = tokenizer(full_text, add_special_tokens=False)["input_ids"]
 
 
+    assert full_ids[:len(prompt_ids)] == prompt_ids, "Prompt và full không khớp prefix"
+
+    prompt_len = len(prompt_ids)
+    labels = [-100] * prompt_len + full_ids[prompt_len:]
+
+    full_ids = full_ids[:max_length]
+    labels = labels[:max_length]
+
+    return {
+        "input_ids": full_ids,
+        "attention_mask": [1] * len(full_ids),
+        "labels": labels,
+    }
+
+def apply_tokenizer(dataset, tokenizer, max_length=384):
+    return dataset.map(
+        tokenize_example,
+        fn_kwargs={"tokenizer": tokenizer, "max_length": max_length},
+        remove_columns=dataset.column_names,
+    )
