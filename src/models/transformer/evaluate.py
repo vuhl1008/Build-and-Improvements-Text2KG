@@ -24,8 +24,11 @@ from src.models.transformer.config import TrainConfig
 from src.models.transformer.dataset import Text2KGDataset, load_examples
 from src.models.transformer.decoding import (
     DecodeStats,
+    NgramStore,
+    build_ngram_datastore,
     greedy_decode_cached,
     greedy_decode_uncached,
+    speculative_decode_draft_model,
     speculative_decode_pld,
 )
 from src.models.transformer.model import Text2KGTransformer
@@ -165,8 +168,8 @@ def load_checkpoint(checkpoint_path: Path, device: torch.device) -> tuple[Text2K
     ckpt = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
     valid_names = {f.name for f in fields(TrainConfig)}
     raw_cfg = {k: v for k, v in ckpt["config"].items() if k in valid_names}
-    for path_field in ("raw_dir", "output_dir"):
-        if path_field in raw_cfg:
+    for path_field in ("raw_dir", "output_dir", "tokenizer_path"):
+        if path_field in raw_cfg and raw_cfg[path_field] is not None:
             raw_cfg[path_field] = Path(raw_cfg[path_field])
     config = TrainConfig(**raw_cfg)
 
@@ -186,6 +189,10 @@ def _decode_one(
     max_len: int,
     gamma: int,
     max_ngram: int,
+    *,
+    extra_source_ids: list[int] | None = None,
+    ngram_store: NgramStore | None = None,
+    draft_model: Text2KGTransformer | None = None,
 ) -> tuple[list[int], DecodeStats]:
     if mode == "greedy":
         return greedy_decode_uncached(model, src, max_len)
@@ -193,6 +200,16 @@ def _decode_one(
         return greedy_decode_cached(model, src, max_len)
     if mode == "pld":
         return speculative_decode_pld(model, src, max_len, gamma=gamma, max_ngram=max_ngram)
+    if mode == "pld_v2":
+        return speculative_decode_pld(
+            model, src, max_len, gamma=gamma, max_ngram=max_ngram,
+            extra_source_ids=extra_source_ids, ngram_store=ngram_store,
+            adaptive_gamma=True,
+        )
+    if mode == "draft_model":
+        if draft_model is None:
+            raise ValueError("Mode 'draft_model' requires --draft-checkpoint")
+        return speculative_decode_draft_model(model, draft_model, src, max_len, gamma=gamma)
     raise ValueError(f"Unknown decoding mode: {mode}")
 
 
@@ -208,14 +225,24 @@ def benchmark_modes(
     gamma: int = 4,
     max_ngram: int = 4,
     warmup_samples: int = 3,
+    ngram_store: NgramStore | None = None,
+    draft_model: Text2KGTransformer | None = None,
 ) -> dict:
     """Run all requested decoding modes on the same indices and compare quality + latency."""
+    def _extra_ids(idx: int) -> list[int]:
+        underscored = dataset.examples[idx]["input"].replace(" ", "_")
+        return tokenizer.encode(underscored).ids
+
     # GPU / JIT warmup before timing.
     warmup_indices = indices[: min(warmup_samples, len(indices))]
     for mode in modes:
         for idx in warmup_indices:
             src = dataset[idx]["src"].to(device)
-            _decode_one(mode, model, src, max_len, gamma, max_ngram)
+            extra = _extra_ids(idx) if mode == "pld_v2" else None
+            _decode_one(
+                mode, model, src, max_len, gamma, max_ngram,
+                extra_source_ids=extra, ngram_store=ngram_store, draft_model=draft_model,
+            )
 
     references = [dataset.examples[idx]["target"] for idx in indices]
     mode_results: dict[str, dict] = {}
@@ -233,7 +260,11 @@ def benchmark_modes(
 
         for idx in indices:
             src = dataset[idx]["src"].to(device)
-            out_ids, stats = _decode_one(mode, model, src, max_len, gamma, max_ngram)
+            extra = _extra_ids(idx) if mode == "pld_v2" else None
+            out_ids, stats = _decode_one(
+                mode, model, src, max_len, gamma, max_ngram,
+                extra_source_ids=extra, ngram_store=ngram_store, draft_model=draft_model,
+            )
             token_outputs.append(out_ids)
             predictions.append(tokenizer.decode(out_ids, skip_special_tokens=False))
             total_ms += stats.elapsed_ms
@@ -339,11 +370,15 @@ def _run_self_test() -> None:
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Evaluate Text2KGTransformer across decoding modes.")
     parser.add_argument("--checkpoint", type=Path, help="Path to best.pt checkpoint.")
+    parser.add_argument(
+        "--draft-checkpoint", type=Path, default=None,
+        help="Path to small draft model .pt checkpoint (required for mode 'draft_model').",
+    )
     parser.add_argument("--raw-dir", type=Path, default=None, help="Override raw WebNLG directory.")
     parser.add_argument("--split", choices=("validation", "test"), default="test")
     parser.add_argument(
-        "--modes", nargs="+", default=["greedy", "greedy_cached", "pld"],
-        choices=("greedy", "greedy_cached", "pld"),
+        "--modes", nargs="+", default=["greedy", "greedy_cached", "pld", "pld_v2"],
+        choices=("greedy", "greedy_cached", "pld", "pld_v2", "draft_model"),
     )
     parser.add_argument("--num-samples", type=int, default=0, help="0 evaluates the full split.")
     parser.add_argument("--gamma", type=int, default=4, help="Max draft tokens per PLD step.")
@@ -371,6 +406,21 @@ def main() -> None:
     examples = load_examples(raw_dir)
     dataset = Text2KGDataset(examples[args.split], tokenizer, config.max_len)
 
+    ngram_store: NgramStore | None = None
+    if "pld_v2" in args.modes:
+        train_target_seqs = [tokenizer.encode(row["target"]).ids for row in examples["train"]]
+        ngram_store = build_ngram_datastore(
+            train_target_seqs, max_n=min(3, args.max_ngram), continuation_len=args.gamma,
+        )
+
+    draft_model: Text2KGTransformer | None = None
+    if "draft_model" in args.modes:
+        if args.draft_checkpoint is None:
+            raise ValueError("--draft-checkpoint is required when 'draft_model' is in --modes")
+        draft_model, draft_tokenizer, _ = load_checkpoint(args.draft_checkpoint, device)
+        if draft_tokenizer.get_vocab() != tokenizer.get_vocab():
+            raise ValueError("Draft model and target model must share the exact same tokenizer/vocabulary")
+
     total = len(dataset)
     if args.num_samples > 0 and args.num_samples < total:
         indices = random.Random(args.seed).sample(range(total), args.num_samples)
@@ -381,7 +431,7 @@ def main() -> None:
     results = benchmark_modes(
         model, dataset, tokenizer, indices, args.modes, device,
         max_len=max_gen_len, gamma=args.gamma, max_ngram=args.max_ngram,
-        warmup_samples=args.warmup,
+        warmup_samples=args.warmup, ngram_store=ngram_store, draft_model=draft_model,
     )
     print_summary(results, device, config.use_rope)
 
