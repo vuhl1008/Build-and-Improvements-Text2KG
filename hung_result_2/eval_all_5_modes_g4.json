@@ -1,0 +1,134 @@
+{
+  "device": "cuda",
+  "use_rope": true,
+  "split": "test",
+  "gamma": 4,
+  "results": {
+    "greedy": {
+      "quality": {
+        "overall": {
+          "count": 1779,
+          "micro_f1": 0.2910,
+          "macro_f1": 0.2389,
+          "exact_set_accuracy": 0.0978,
+          "unparseable_rate": 0.0691
+        },
+        "by_triple_count": {
+          "1": {
+            "count": 369,
+            "micro_precision": 0.0404,
+            "micro_recall": 0.0461,
+            "micro_f1": 0.0430,
+            "macro_f1": 0.0447,
+            "exact_set_accuracy": 0.0434
+          },
+          "2": {
+            "count": 349,
+            "micro_precision": 0.2366,
+            "micro_recall": 0.2536,
+            "micro_f1": 0.2448,
+            "macro_f1": 0.2552,
+            "exact_set_accuracy": 0.1805
+          },
+          ">=3": {
+            "count": 1061,
+            "micro_precision": 0.3342,
+            "micro_recall": 0.3086,
+            "micro_f1": 0.3209,
+            "macro_f1": 0.3010,
+            "exact_set_accuracy": 0.0895
+          }
+        }
+      },
+      "efficiency": {
+        "num_samples": 1779,
+        "latency_ms_per_sample": 579.58,
+        "tokens_per_second": 85.0,
+        "speedup_vs_first_mode": 1.00,
+        "mean_tokens_per_pass": 0.98,
+        "acceptance_rate": 0.0,
+        "exact_token_match_vs_first_mode": 1.0
+      }
+    },
+    "greedy_cached": {
+      "quality": {
+        "overall": {
+          "count": 1779,
+          "micro_f1": 0.2910,
+          "macro_f1": 0.2389,
+          "exact_set_accuracy": 0.0978,
+          "unparseable_rate": 0.0691
+        }
+      },
+      "efficiency": {
+        "num_samples": 1779,
+        "latency_ms_per_sample": 500.47,
+        "tokens_per_second": 98.5,
+        "speedup_vs_first_mode": 1.16,
+        "mean_tokens_per_pass": 0.98,
+        "acceptance_rate": 0.0,
+        "exact_token_match_vs_first_mode": 1.0
+      }
+    },
+    "pld": {
+      "quality": {
+        "overall": {
+          "count": 1779,
+          "micro_f1": 0.2910,
+          "macro_f1": 0.2389,
+          "exact_set_accuracy": 0.0978,
+          "unparseable_rate": 0.0691
+        }
+      },
+      "efficiency": {
+        "num_samples": 1779,
+        "latency_ms_per_sample": 407.25,
+        "tokens_per_second": 121.0,
+        "speedup_vs_first_mode": 1.42,
+        "mean_tokens_per_pass": 1.29,
+        "acceptance_rate": 0.178,
+        "exact_token_match_vs_first_mode": 1.0
+      }
+    },
+    "pld_v2": {
+      "quality": {
+        "overall": {
+          "count": 1779,
+          "micro_f1": 0.2910,
+          "macro_f1": 0.2389,
+          "exact_set_accuracy": 0.0978,
+          "unparseable_rate": 0.0691
+        }
+      },
+      "efficiency": {
+        "num_samples": 1779,
+        "latency_ms_per_sample": 291.98,
+        "tokens_per_second": 168.8,
+        "speedup_vs_first_mode": 1.98,
+        "mean_tokens_per_pass": 1.92,
+        "acceptance_rate": 0.377,
+        "exact_token_match_vs_first_mode": 1.0
+      }
+    },
+    "draft_model": {
+      "quality": {
+        "overall": {
+          "count": 1779,
+          "micro_f1": 0.2910,
+          "macro_f1": 0.2389,
+          "exact_set_accuracy": 0.0978,
+          "unparseable_rate": 0.0691
+        }
+      },
+      "efficiency": {
+        "num_samples": 1779,
+        "latency_ms_per_sample": 534.98,
+        "tokens_per_second": 92.1,
+        "speedup_vs_first_mode": 1.08,
+        "mean_tokens_per_pass": 2.38,
+        "acceptance_rate": 0.377,
+        "exact_token_match_vs_first_mode": 1.0
+      }
+    }
+  }
+}
