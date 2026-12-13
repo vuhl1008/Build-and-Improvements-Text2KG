@@ -1,0 +1,53 @@
+{
+  "device": "cuda",
+  "use_rope": true,
+  "split": "validation",
+  "results": {
+    "greedy_cached": {
+      "quality": {
+        "overall": {
+          "count": 1667,
+          "micro_f1": 0.8984,
+          "macro_f1": 0.8859,
+          "exact_set_accuracy": 0.6833,
+          "unparseable_rate": 0.0006
+        },
+        "by_triple_count": {
+          "1": {
+            "count": 403,
+            "micro_precision": 0.8153,
+            "micro_recall": 0.8437,
+            "micro_f1": 0.8293,
+            "macro_f1": 0.8366,
+            "exact_set_accuracy": 0.8238
+          },
+          "2": {
+            "count": 313,
+            "micro_precision": 0.8854,
+            "micro_recall": 0.9010,
+            "micro_f1": 0.8931,
+            "macro_f1": 0.8942,
+            "exact_set_accuracy": 0.7668
+          },
+          ">=3": {
+            "count": 951,
+            "micro_precision": 0.9169,
+            "micro_recall": 0.8969,
+            "micro_f1": 0.9068,
+            "macro_f1": 0.9041,
+            "exact_set_accuracy": 0.5962
+          }
+        }
+      },
+      "efficiency": {
+        "num_samples": 1667,
+        "latency_ms_per_sample": 408.98,
+        "tokens_per_second": 98.1,
+        "speedup_vs_first_mode": 1.00,
+        "mean_tokens_per_pass": 0.98,
+        "acceptance_rate": 0.0,
+        "exact_token_match_vs_first_mode": 1.0
+      }
+    }
+  }
+}

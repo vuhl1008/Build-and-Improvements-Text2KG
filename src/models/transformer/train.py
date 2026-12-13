@@ -142,11 +142,25 @@ def write_evaluation(
             output.write(json.dumps(row, ensure_ascii=False) + "\n")
 
 
+def _load_shared_tokenizer(path: Path) -> Tokenizer:
+    """Load an existing tokenizer from a tokenizer.json file or a saved .pt checkpoint."""
+    if path.suffix == ".pt":
+        ckpt = torch.load(path, map_location="cpu", weights_only=False)
+        tokenizer = Tokenizer.from_str(ckpt["tokenizer_json"])
+    else:
+        tokenizer = Tokenizer.from_file(str(path))
+    tokenizer.encode_special_tokens = True
+    return tokenizer
+
+
 def train(config: TrainConfig) -> Path:
     torch.manual_seed(config.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     examples = load_examples(config.raw_dir)
-    tokenizer = train_tokenizer(examples["train"], config.vocab_size)
+    if config.tokenizer_path is not None:
+        tokenizer = _load_shared_tokenizer(config.tokenizer_path)
+    else:
+        tokenizer = train_tokenizer(examples["train"], config.vocab_size)
     datasets = {
         split: Text2KGDataset(rows, tokenizer, config.max_len)
         for split, rows in examples.items()
@@ -174,7 +188,11 @@ def train(config: TrainConfig) -> Path:
     run_dir = Path(mkdtemp(dir=config.output_dir, prefix="run-"))
     tokenizer.save(str(run_dir / "tokenizer.json"))
     settings = asdict(config)
-    settings.update(raw_dir=str(config.raw_dir), output_dir=str(config.output_dir))
+    settings.update(
+        raw_dir=str(config.raw_dir),
+        output_dir=str(config.output_dir),
+        tokenizer_path=str(config.tokenizer_path) if config.tokenizer_path is not None else None,
+    )
     best_loss = math.inf
     checkpoint = run_dir / "best.pt"
     history: list[dict[str, float | int]] = []

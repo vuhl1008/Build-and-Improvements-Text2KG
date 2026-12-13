@@ -1,0 +1,94 @@
+{
+  "device": "cuda",
+  "use_rope": true,
+  "split": "test",
+  "gamma": 6,
+  "results": {
+    "greedy_cached": {
+      "quality": {
+        "overall": {
+          "count": 1779,
+          "micro_f1": 0.2910,
+          "macro_f1": 0.2389,
+          "exact_set_accuracy": 0.0978,
+          "unparseable_rate": 0.0691
+        },
+        "by_triple_count": {
+          "1": {
+            "count": 369,
+            "micro_precision": 0.0404,
+            "micro_recall": 0.0461,
+            "micro_f1": 0.0430,
+            "macro_f1": 0.0447,
+            "exact_set_accuracy": 0.0434
+          },
+          "2": {
+            "count": 349,
+            "micro_precision": 0.2366,
+            "micro_recall": 0.2536,
+            "micro_f1": 0.2448,
+            "macro_f1": 0.2552,
+            "exact_set_accuracy": 0.1805
+          },
+          ">=3": {
+            "count": 1061,
+            "micro_precision": 0.3342,
+            "micro_recall": 0.3086,
+            "micro_f1": 0.3209,
+            "macro_f1": 0.3010,
+            "exact_set_accuracy": 0.0895
+          }
+        }
+      },
+      "efficiency": {
+        "num_samples": 1779,
+        "latency_ms_per_sample": 504.70,
+        "tokens_per_second": 97.6,
+        "speedup_vs_first_mode": 1.00,
+        "mean_tokens_per_pass": 0.98,
+        "acceptance_rate": 0.0,
+        "exact_token_match_vs_first_mode": 1.0
+      }
+    },
+    "pld_v2": {
+      "quality": {
+        "overall": {
+          "count": 1779,
+          "micro_f1": 0.2910,
+          "macro_f1": 0.2389,
+          "exact_set_accuracy": 0.0978,
+          "unparseable_rate": 0.0691
+        }
+      },
+      "efficiency": {
+        "num_samples": 1779,
+        "latency_ms_per_sample": 277.42,
+        "tokens_per_second": 177.6,
+        "speedup_vs_first_mode": 1.82,
+        "mean_tokens_per_pass": 2.04,
+        "acceptance_rate": 0.313,
+        "exact_token_match_vs_first_mode": 1.0
+      }
+    },
+    "draft_model": {
+      "quality": {
+        "overall": {
+          "count": 1779,
+          "micro_f1": 0.2910,
+          "macro_f1": 0.2389,
+          "exact_set_accuracy": 0.0978,
+          "unparseable_rate": 0.0691
+        }
+      },
+      "efficiency": {
+        "num_samples": 1779,
+        "latency_ms_per_sample": 612.94,
+        "tokens_per_second": 80.4,
+        "speedup_vs_first_mode": 0.82,
+        "mean_tokens_per_pass": 2.58,
+        "acceptance_rate": 0.293,
+        "exact_token_match_vs_first_mode": 1.0
+      }
+    }
+  }
+}

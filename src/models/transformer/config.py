@@ -14,6 +14,7 @@ UNK_ID = 3
 class TrainConfig:
     raw_dir: Path = PROJECT_ROOT / "data/raw"
     output_dir: Path = PROJECT_ROOT / "data/transformer/runs"
+    tokenizer_path: Path | None = None
     vocab_size: int = 4096
     max_len: int = 512
     d_model: int = 128
@@ -60,6 +61,10 @@ def config_from_args() -> TrainConfig:
     parser = argparse.ArgumentParser(description="Train a text-to-KG Transformer on raw WebNLG JSONL.")
     parser.add_argument("--raw-dir", type=Path, default=defaults.raw_dir)
     parser.add_argument("--output-dir", type=Path, default=defaults.output_dir)
+    parser.add_argument(
+        "--tokenizer-path", type=Path, default=defaults.tokenizer_path,
+        help="Optional tokenizer.json or target .pt checkpoint to reuse vocabulary (for draft models).",
+    )
     for name in ("vocab_size", "max_len", "d_model", "num_heads", "d_ff", "num_layers",
                  "batch_size", "epochs", "seed", "eval_samples"):
         parser.add_argument("--" + name.replace("_", "-"), type=int, default=getattr(defaults, name))

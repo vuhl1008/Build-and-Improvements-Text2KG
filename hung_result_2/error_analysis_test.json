@@ -1,0 +1,162 @@
+{
+  "total_samples": 1779,
+  "overall_error_counts": {
+    "wrong_predicate": 1216,
+    "wrong_entity": 744,
+    "unseen_predicate_in_ref": 528,
+    "missing_triples": 483,
+    "hallucinated_extra_triples": 351,
+    "unparseable": 123
+  },
+  "by_triple_count": {
+    "1": {
+      "count": 369,
+      "exact_set_accuracy": 0.0434,
+      "unseen_pred_rate": 0.1951,
+      "seen_count": 297,
+      "seen_exact_set_accuracy": 0.0539,
+      "unseen_count": 72,
+      "unseen_exact_set_accuracy": 0.0
+    },
+    "2": {
+      "count": 349,
+      "exact_set_accuracy": 0.1805,
+      "unseen_pred_rate": 0.2264,
+      "seen_count": 270,
+      "seen_exact_set_accuracy": 0.2333,
+      "unseen_count": 79,
+      "unseen_exact_set_accuracy": 0.0
+    },
+    ">=3": {
+      "count": 1061,
+      "exact_set_accuracy": 0.0895,
+      "unseen_pred_rate": 0.3553,
+      "seen_count": 684,
+      "seen_exact_set_accuracy": 0.1389,
+      "unseen_count": 377,
+      "unseen_exact_set_accuracy": 0.0
+    }
+  },
+  "sample_errors": [
+    {
+      "bucket": "1",
+      "source": "MotorSport Vision is located in the city of Fawkham.",
+      "reference": "MotorSport_Vision | city | Fawkham",
+      "prediction": "Motor_Friedkham | city | Visayor,_F.C.",
+      "categories": ["wrong_entity"],
+      "unseen_ref_preds": []
+    },
+    {
+      "bucket": "1",
+      "source": "Olga Bondareva died on December 9, 1991.",
+      "reference": "Olga_Bondareva | deathDate | 1991-12-09",
+      "prediction": "(15788)_1993_Bondearea | deathYear | 1991",
+      "categories": ["wrong_predicate"],
+      "unseen_ref_preds": []
+    },
+    {
+      "bucket": "1",
+      "source": "The population density of Ciudad Ayala is 1604.0.",
+      "reference": "Ciudad_Ayala | populationDensity | 1604.0",
+      "prediction": "Ciudad | populationDensity | 1604.0 (inhabitants per square kilometre)",
+      "categories": ["wrong_entity"],
+      "unseen_ref_preds": []
+    },
+    {
+      "bucket": "1",
+      "source": "Piotr Hallmann was born on August 25, 1987.",
+      "reference": "Piotr_Hallmann | birthDate | 1987-08-25",
+      "prediction": "Piot_Hall | birthDate | 1987-08-27",
+      "categories": ["wrong_entity"],
+      "unseen_ref_preds": []
+    },
+    {
+      "bucket": "1",
+      "source": "The Darlington town has an area code of 01325.",
+      "reference": "Darlington | areaCode | 01325",
+      "prediction": "Aarl_Darl_Kesington | areaCode | 93325",
+      "categories": ["wrong_entity"],
+      "unseen_ref_preds": []
+    },
+    {
+      "bucket": "1",
+      "source": "The official language of Israel is modern Hebrew.",
+      "reference": "Israel | officialLanguage | Modern_Hebrew",
+      "prediction": "Israelbrewe_Brewe | officialLanguage | Israel_language",
+      "categories": ["wrong_entity"],
+      "unseen_ref_preds": []
+    },
+    {
+      "bucket": "1",
+      "source": "Darinka Dentcheva developed a theory influenced by Andrzej Piotr Ruszczyński.",
+      "reference": "Darinka_Dentcheva | influencedBy | Andrzej_Piotr_Ruszczyński",
+      "prediction": "Develo_Developer | parentCompany | Andrze_Rodríguez ; Andredia | award | Princ_Elión ; Darlo_Reveloper | location | Darinza",
+      "categories": ["hallucinated_extra_triples", "wrong_predicate"],
+      "unseen_ref_preds": []
+    },
+    {
+      "bucket": "1",
+      "source": "Lady Anne Monson's spouse was George Monson.",
+      "reference": "Lady_Anne_Monson | spouse | George_Monson",
+      "prediction": "Lady_Monsonocon | spouse | George_Monson_Monson.",
+      "categories": ["wrong_entity"],
+      "unseen_ref_preds": []
+    },
+    {
+      "bucket": "1",
+      "source": "Gdynia city in Poland has time zone of UTC +2 .",
+      "reference": "Gdynia,_Poland | utcOffset | +2",
+      "prediction": "Poland | country | Poland ; Adam_Koc | almaMater | \"UT Austin, imeZone, Polish–Soviet_War",
+      "categories": ["hallucinated_extra_triples", "wrong_predicate"],
+      "unseen_ref_preds": []
+    },
+    {
+      "bucket": "1",
+      "source": "The total area of the city of Detroit is 370.03 square kilometers.",
+      "reference": "Detroit | areaTotal | 370.03",
+      "prediction": "Detroit | areaTotal | 37.03 (square kilometres)",
+      "categories": ["wrong_entity"],
+      "unseen_ref_preds": []
+    },
+    {
+      "bucket": "1",
+      "source": "Olga Bondareva's professional field is Economics.",
+      "reference": "Olga_Bondareva | professionalField | Economics",
+      "prediction": "Olarea | profession | Econom_Bondomics",
+      "categories": ["wrong_predicate"],
+      "unseen_ref_preds": []
+    },
+    {
+      "bucket": "1",
+      "source": "The music of the film English Without Tears is composed by Nicholas Brodszky.",
+      "reference": "English_Without_Tears | musicComposer | Nicholas_Brodszky",
+      "prediction": "Japan | language | English_language ; Figion_of_Bodols | geared | Bred_Tear",
+      "categories": ["hallucinated_extra_triples", "unseen_predicate_in_ref", "wrong_predicate"],
+      "unseen_ref_preds": ["musicComposer"]
+    },
+    {
+      "bucket": "1",
+      "source": "Cecil Parker had a main role in It's Great to Be Young.",
+      "reference": "It's_Great_to_Be_Young_(1956_film) | starring | Cecil_Parker",
+      "prediction": "A.F.C._Blackpool | manager | Stuart_Parker_(footballer) ; Stuart_Parker_(footballer) | club | Cefil_Yil_Picle",
+      "categories": ["hallucinated_extra_triples", "wrong_predicate"],
+      "unseen_ref_preds": []
+    },
+    {
+      "bucket": "1",
+      "source": "The movie \"Super Capers\" was directed by Ray Griggs.",
+      "reference": "Super_Capers | director | Ray_Griggs_(director)",
+      "prediction": "Superation_Enduring_Fire | product | Rayperation_Capperation",
+      "categories": ["wrong_predicate"],
+      "unseen_ref_preds": []
+    },
+    {
+      "bucket": "1",
+      "source": "Expect a Miracle's genre is easy listening.",
+      "reference": "Expect_a_Miracle | genre | Easy_listening",
+      "prediction": "Expect_Chicle",
+      "categories": ["unparseable", "missing_triples"],
+      "unseen_ref_preds": []
+    }
+  ]
+}
