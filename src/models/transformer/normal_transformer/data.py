@@ -7,7 +7,7 @@ from pathlib import Path
 import psutil
 import torch
 
-from src.data.prepare import iter_raw_rows, prepare_webnlg_example
+from src.data.prepare_sft import iter_raw_rows, prepare_webnlg_example
 
 
 def load_split(raw_dir, split, limit=None):

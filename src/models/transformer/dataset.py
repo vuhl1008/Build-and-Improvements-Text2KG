@@ -9,7 +9,7 @@ from torch.utils.data import Dataset
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-from src.data.prepare import load_raw_splits, prepare_webnlg_dataset
+from src.data.prepare_sft import load_raw_splits, prepare_webnlg_dataset
 from src.models.transformer.config import BOS_ID, EOS_ID, PAD_ID, UNK_ID, TrainConfig
 
 

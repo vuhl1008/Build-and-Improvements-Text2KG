@@ -1,8 +1,6 @@
 import torch
-from peft import LoraConfig, PeftModel
+from peft import LoraConfig
 from transformers import AutoModelForCausalLM, AutoTokenizer
-
-from src.models.pretrained.prompt import SYSTEM_PROMPT
 
 
 def load_base_model(model_path, torch_dtype="float16"):
@@ -24,9 +22,4 @@ def build_lora_config(config):
         target_modules=config["target_modules"],
         task_type="CAUSAL_LM",
     )
-
-
-def load_adapter(base_model, adapter_path):
-    return PeftModel.from_pretrained(base_model, str(adapter_path))
-
 

@@ -99,7 +99,7 @@ download_dataset(load_config("configs/download.yaml")["dataset"])
 
 ## Dữ liệu và kết quả
 
-Mỗi dòng thô đi qua cùng hàm `prepare_webnlg_example` với `scripts/prepare_data.py`. Câu ở trường `target` làm đầu vào, danh sách ở trường `input` làm nhãn theo định dạng `subject | predicate | object ; subject | predicate | object`. Trường `category` xác định domain. Byte-level BPE dùng cả hai phía của riêng tập train, với kích thước từ vựng yêu cầu 4.096. `Text2KGDataset` kiểm tra giới hạn 512 vị trí, bao gồm BOS/EOS ở nguồn và EOS ở nhãn đích. Mẫu vượt giới hạn gây lỗi kèm chỉ số mẫu và số vị trí cần có.
+Mỗi dòng thô đi qua cùng hàm `prepare_webnlg_example` trong `src/data/prepare_sft.py`. Câu ở trường `target` làm đầu vào, danh sách ở trường `input` làm nhãn theo định dạng `subject | predicate | object ; subject | predicate | object`. Trường `category` xác định domain. Byte-level BPE dùng cả hai phía của riêng tập train, với kích thước từ vựng yêu cầu 4.096. `Text2KGDataset` kiểm tra giới hạn 512 vị trí, bao gồm BOS/EOS ở nguồn và EOS ở nhãn đích. Mẫu vượt giới hạn gây lỗi kèm chỉ số mẫu và số vị trí cần có.
 
 | Tệp trong thư mục chạy | Nội dung |
 |---|---|
