@@ -79,7 +79,6 @@ def train(config):
         logging_steps=t["logging_steps"],
         eval_strategy=t["eval_strategy"],
         save_strategy=t["save_strategy"],
-        group_by_length=t.get("group_by_length", True),
         report_to=[],
         fp16=True,
         gradient_checkpointing=t["gradient_checkpointing"],

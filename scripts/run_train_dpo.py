@@ -1,5 +1,12 @@
+import os
 import sys
 from pathlib import Path
+
+# DPOTrainer refuses nn.DataParallel, which Trainer uses whenever a single
+# process sees several GPUs (e.g. Kaggle T4 x2). Pin to one GPU unless the
+# caller chose devices or launched under accelerate/torchrun.
+if "LOCAL_RANK" not in os.environ:
+    os.environ.setdefault("CUDA_VISIBLE_DEVICES", "0")
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if __package__ in (None, ""):
