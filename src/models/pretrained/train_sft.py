@@ -1,5 +1,6 @@
 import torch
 import json
+import inspect
 from pathlib import Path
 from transformers import (
     Trainer,
@@ -69,7 +70,7 @@ def train(config):
     )
 
     # Training args
-    training_args = TrainingArguments(
+    training_options = dict(
         output_dir=checkpoint_dir,
         learning_rate=t["learning_rate"],
         num_train_epochs=t["num_train_epochs"],
@@ -79,12 +80,20 @@ def train(config):
         logging_steps=t["logging_steps"],
         eval_strategy=t["eval_strategy"],
         save_strategy=t["save_strategy"],
-        group_by_length=t.get("group_by_length", True),
         report_to=[],
         fp16=True,
         gradient_checkpointing=t["gradient_checkpointing"],
         seed=t["seed"],
     )
+    group_by_length = t.get("group_by_length", True)
+    training_argument_names = inspect.signature(TrainingArguments).parameters
+    if "train_sampling_strategy" in training_argument_names:
+        training_options["train_sampling_strategy"] = (
+            "group_by_length" if group_by_length else "random"
+        )
+    else:
+        training_options["group_by_length"] = group_by_length
+    training_args = TrainingArguments(**training_options)
 
     # Trainer
     trainer = Trainer(
