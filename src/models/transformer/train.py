@@ -11,6 +11,7 @@ from tempfile import mkdtemp
 import torch
 from tokenizers import Tokenizer
 from torch import Tensor, nn
+from torch.nn import functional as F
 from torch.utils.data import DataLoader
 from tqdm.auto import tqdm
 
@@ -77,8 +78,20 @@ def run_epoch(
                 tgt_padding_mask=batch["tgt_padding_mask"],
                 causal_mask=batch["causal_mask"],
             )
-            logits = model.project(hidden)
-            loss = criterion(logits.flatten(0, 1), batch["labels"].flatten())
+            logits = model.project(hidden, memory=memory, src=batch["src"])
+            if model.use_copy:
+                nll = F.nll_loss(
+                    logits.flatten(0, 1), batch["labels"].flatten(),
+                    ignore_index=PAD_ID, reduction="sum",
+                )
+                if training and label_smoothing > 0.0:
+                    non_pad = batch["labels"].ne(PAD_ID)
+                    smooth_loss = -logits[non_pad].mean(dim=-1).sum()
+                    loss = (1.0 - label_smoothing) * nll + label_smoothing * smooth_loss
+                else:
+                    loss = nll
+            else:
+                loss = criterion(logits.flatten(0, 1), batch["labels"].flatten())
             if training:
                 (loss / token_count).backward()
                 if grad_clip > 0:
@@ -117,7 +130,7 @@ def greedy_decode(model: Text2KGTransformer, src: Tensor, max_len: int) -> list[
             tgt, memory, src_padding_mask=src_padding_mask,
             tgt_padding_mask=tgt.eq(PAD_ID), causal_mask=causal_mask[:length, :length],
         )
-        logits = model.project(hidden[:, -1])
+        logits = model.project(hidden[:, -1:], memory=memory, src=src).squeeze(1)
         logits[:, [BOS_ID, PAD_ID]] = -torch.inf
         next_id = logits.argmax(dim=-1, keepdim=True)
         if next_id.item() == EOS_ID:

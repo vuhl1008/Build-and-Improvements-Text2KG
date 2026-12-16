@@ -6,11 +6,11 @@ from torch import Tensor, nn
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-from src.models.transformer.config import PAD_ID, TrainConfig
+from src.models.transformer.config import BOS_ID, EOS_ID, PAD_ID, TrainConfig
 from src.models.transformer.decoder import Decoder
 from src.models.transformer.encoder import Encoder
 from src.models.transformer.modules.embeddings import TransformerEmbedding
-from src.models.transformer.modules.layers import ProjectionLayer
+from src.models.transformer.modules.layers import CopyPointerLayer, ProjectionLayer
 
 
 class Text2KGTransformer(nn.Module):
@@ -21,6 +21,7 @@ class Text2KGTransformer(nn.Module):
         self.use_rope = config.use_rope
         self.pre_norm = config.pre_norm
         self.tie_weights = config.tie_weights
+        self.use_copy = config.use_copy
         self.max_len = config.max_len
         self.embedding = TransformerEmbedding(
             vocab_size, config.d_model, padding_idx=PAD_ID,
@@ -42,6 +43,12 @@ class Text2KGTransformer(nn.Module):
         self.projection = ProjectionLayer(config.d_model, vocab_size)
         if config.tie_weights:
             self.projection.proj.weight = self.embedding.token_embedding.embedding.weight
+        self.copy_pointer: CopyPointerLayer | None = None
+        if config.use_copy:
+            self.decoder.layers[-1].cross_attention.save_attn_weights = True
+            self.copy_pointer = CopyPointerLayer(
+                config.d_model, config.num_heads, special_ids=(PAD_ID, BOS_ID, EOS_ID),
+            )
 
     def encode(
             self,
@@ -80,8 +87,23 @@ class Text2KGTransformer(nn.Module):
             position_ids=position_ids,
         )
 
-    def project(self, hidden: Tensor) -> Tensor:
-        return self.projection(hidden)
+    def project(
+        self,
+        hidden: Tensor,
+        *,
+        memory: Tensor | None = None,
+        src: Tensor | None = None,
+    ) -> Tensor:
+        """Return vocabulary logits (use_copy=False) or log-probabilities (use_copy=True)."""
+        vocab_logits = self.projection(hidden)
+        if self.copy_pointer is None:
+            return vocab_logits
+        if memory is None or src is None:
+            raise ValueError("memory and src must be provided to project() when use_copy=True")
+        cross_attn = self.decoder.layers[-1].cross_attention.last_attn_weights
+        if cross_attn is None:
+            raise RuntimeError("decode() must be called before project() when use_copy=True")
+        return self.copy_pointer(hidden, vocab_logits, cross_attn, memory, src)
 
     def forward(
         self,
@@ -93,7 +115,7 @@ class Text2KGTransformer(nn.Module):
     ) -> Tensor:
         memory = self.encode(src, src_padding_mask)
         hidden = self.decode(tgt, memory, src_padding_mask, tgt_padding_mask, causal_mask)
-        return self.project(hidden)
+        return self.project(hidden, memory=memory, src=src)
 
 
 if __name__ == "__main__":

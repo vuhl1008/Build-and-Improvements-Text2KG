@@ -33,6 +33,8 @@ class MultiHeadAttention(nn.Module):
 
         self.qkv_proj = nn.Linear(d_model, 3 * d_model)
         self.out_proj = nn.Linear(d_model, d_model)
+        self.save_attn_weights = False
+        self.last_attn_weights: Tensor | None = None
         self.set_frozen(freeze)
 
     def set_frozen(self, freeze: bool) -> None:
@@ -117,6 +119,9 @@ class MultiHeadAttention(nn.Module):
             if blocked is not None:
                 # Queries with no visible keys receive zero attention weight.
                 weights = weights.masked_fill(blocked, 0.0)
+            if self.save_attn_weights:
+                # Save pre-dropout attention weights (sum to 1 over visible keys) for Copy Mechanism.
+                self.last_attn_weights = weights
             weights = F.dropout(weights, p=self.dropout, training=self.training)
             heads = (weights @ value.to(compute_dtype)).to(value.dtype)
 

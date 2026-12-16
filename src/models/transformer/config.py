@@ -30,6 +30,7 @@ class TrainConfig:
     use_rope: bool = False
     pre_norm: bool = False
     tie_weights: bool = False
+    use_copy: bool = False
     warmup_ratio: float = 0.1
     label_smoothing: float = 0.1
     grad_clip: float = 1.0
@@ -77,4 +78,5 @@ def config_from_args() -> TrainConfig:
     parser.add_argument("--use-rope", action="store_true", default=defaults.use_rope)
     parser.add_argument("--pre-norm", action="store_true", default=defaults.pre_norm)
     parser.add_argument("--tie-weights", action="store_true", default=defaults.tie_weights)
+    parser.add_argument("--use-copy", action="store_true", default=defaults.use_copy)
     return TrainConfig(**vars(parser.parse_args()))
