@@ -17,6 +17,35 @@ class LayerNorm(nn.Module):
     def forward(self, x: Tensor) -> Tensor:
         return self.layer_norm(x)
 
+
+class RMSNorm(nn.Module):
+    """Root Mean Square Layer Normalization (Zhang & Sennrich, NeurIPS 2019).
+
+    Used in modern LLM architectures (LLaMA, Qwen, Gemma). Unlike standard LayerNorm,
+    RMSNorm omits mean-centering (no mu subtraction) and drops the bias beta:
+        RMSNorm(x) = weight * x / sqrt(mean(x^2, dim=-1, keepdim=True) + eps)
+    Computes the mean-square norm in float32 for numerical stability under mixed precision.
+    """
+
+    def __init__(self, d_model: int, eps: float = 1e-6, freeze: bool = False) -> None:
+        super().__init__()
+        self.eps = eps
+        # Learnable per-channel gain gamma initialized to 1 (no bias term beta).
+        self.weight = nn.Parameter(torch.ones(d_model))
+        self.set_frozen(freeze)
+
+    def set_frozen(self, freeze: bool) -> None:
+        """Toggle gradients for the RMSNorm scale parameter while preserving gradients to the input."""
+        self.requires_grad_(not freeze)
+        if freeze:
+            self.zero_grad(set_to_none=True)
+
+    def forward(self, x: Tensor) -> Tensor:
+        # Compute RMS in float32 to avoid fp16/bf16 overflow when squaring large activations.
+        x_float = x.float()
+        inv_rms = torch.rsqrt(x_float.pow(2).mean(dim=-1, keepdim=True) + self.eps)
+        return (x_float * inv_rms).to(x.dtype) * self.weight
+
 class FeedForward(nn.Module):
     """Feed-forward network for a Transformer encoder layer."""
     def __init__(self, d_model: int, d_ff: int, dropout: float = 0.0, *, freeze: bool = False):
@@ -104,10 +133,19 @@ class CopyPointerLayer(nn.Module):
 
 
 class ResidualConnection(nn.Module):
-    """Residual connection with dropout and layer normalization."""
-    def __init__(self, d_model: int, eps: float = 1e-5, dropout: float = 0.0, *, freeze: bool = False):
+    """Residual connection with dropout and LayerNorm or RMSNorm."""
+    def __init__(
+        self, d_model: int, eps: float = 1e-5, dropout: float = 0.0, *,
+        freeze: bool = False, use_rmsnorm: bool = False,
+    ):
         super().__init__()
-        self.layer_norm = LayerNorm(d_model, eps=eps, freeze=freeze)
+        # Keep attribute name `layer_norm` so Pre-Norm blocks work identically for LayerNorm and RMSNorm,
+        # and legacy checkpoints (use_rmsnorm=False) load with 100% matching parameter names.
+        self.layer_norm = (
+            RMSNorm(d_model, eps=eps, freeze=freeze)
+            if use_rmsnorm
+            else LayerNorm(d_model, eps=eps, freeze=freeze)
+        )
         self.dropout = nn.Dropout(dropout)
 
     def forward(self, x: Tensor, sublayer_output: Tensor) -> Tensor:

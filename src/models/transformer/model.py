@@ -20,6 +20,7 @@ class Text2KGTransformer(nn.Module):
         super().__init__()
         self.use_rope = config.use_rope
         self.pre_norm = config.pre_norm
+        self.use_rmsnorm = config.use_rmsnorm
         self.tie_weights = config.tie_weights
         self.use_copy = config.use_copy
         self.num_kv_heads = config.num_kv_heads or config.num_heads
@@ -32,12 +33,12 @@ class Text2KGTransformer(nn.Module):
         self.encoder = Encoder(
             config.d_model, config.num_heads, config.d_ff, config.num_layers, config.dropout,
             use_rope=config.use_rope, max_len=config.max_len, pre_norm=config.pre_norm,
-            num_kv_heads=config.num_kv_heads,
+            num_kv_heads=config.num_kv_heads, use_rmsnorm=config.use_rmsnorm,
         )
         self.decoder = Decoder(
             config.d_model, config.num_heads, config.d_ff, config.num_layers, config.dropout,
             use_rope=config.use_rope, max_len=config.max_len, pre_norm=config.pre_norm,
-            num_kv_heads=config.num_kv_heads,
+            num_kv_heads=config.num_kv_heads, use_rmsnorm=config.use_rmsnorm,
         )
         for module in (self.encoder, self.decoder):
             for parameter in module.parameters():
