@@ -19,6 +19,9 @@ class TrainConfig:
     max_len: int = 512
     d_model: int = 128
     num_heads: int = 4
+    # Grouped-Query Attention (GQA): None or equal to num_heads => standard MHA;
+    # 1 <= num_kv_heads < num_heads (dividing num_heads) => GQA (or MQA when 1).
+    num_kv_heads: int | None = None
     d_ff: int = 512
     num_layers: int = 2
     dropout: float = 0.1
@@ -29,7 +32,9 @@ class TrainConfig:
     eval_samples: int = 10
     use_rope: bool = False
     pre_norm: bool = False
+    use_rmsnorm: bool = False
     tie_weights: bool = False
+    use_copy: bool = False
     warmup_ratio: float = 0.1
     label_smoothing: float = 0.1
     grad_clip: float = 1.0
@@ -42,6 +47,12 @@ class TrainConfig:
             raise ValueError("max_len must be between 3 and 512 for the positional embeddings")
         if self.num_heads < 1 or self.d_model < 1 or self.d_model % self.num_heads:
             raise ValueError("d_model must be positive and divisible by a positive num_heads")
+        if self.num_kv_heads is not None:
+            if self.num_kv_heads < 1 or self.num_kv_heads > self.num_heads or self.num_heads % self.num_kv_heads:
+                raise ValueError(
+                    f"num_kv_heads ({self.num_kv_heads}) must be in [1, {self.num_heads}] "
+                    f"and divide num_heads ({self.num_heads}) evenly"
+                )
         if min(self.d_ff, self.num_layers, self.epochs, self.batch_size) < 1:
             raise ValueError("d_ff, num_layers, epochs and batch_size must be positive")
         if not 0 <= self.dropout < 1 or self.learning_rate <= 0:
@@ -68,6 +79,10 @@ def config_from_args() -> TrainConfig:
     for name in ("vocab_size", "max_len", "d_model", "num_heads", "d_ff", "num_layers",
                  "batch_size", "epochs", "seed", "eval_samples"):
         parser.add_argument("--" + name.replace("_", "-"), type=int, default=getattr(defaults, name))
+    parser.add_argument(
+        "--num-kv-heads", type=int, default=defaults.num_kv_heads,
+        help="Optional KV head count for Grouped-Query Attention (GQA); must divide --num-heads (default: MHA).",
+    )
     parser.add_argument("--dropout", type=float, default=defaults.dropout)
     parser.add_argument("--learning-rate", type=float, default=defaults.learning_rate)
     parser.add_argument("--warmup-ratio", type=float, default=defaults.warmup_ratio)
@@ -76,5 +91,10 @@ def config_from_args() -> TrainConfig:
     parser.add_argument("--weight-decay", type=float, default=defaults.weight_decay)
     parser.add_argument("--use-rope", action="store_true", default=defaults.use_rope)
     parser.add_argument("--pre-norm", action="store_true", default=defaults.pre_norm)
+    parser.add_argument(
+        "--use-rmsnorm", action="store_true", default=defaults.use_rmsnorm,
+        help="Replace LayerNorm with Root Mean Square Normalization (RMSNorm).",
+    )
     parser.add_argument("--tie-weights", action="store_true", default=defaults.tie_weights)
+    parser.add_argument("--use-copy", action="store_true", default=defaults.use_copy)
     return TrainConfig(**vars(parser.parse_args()))

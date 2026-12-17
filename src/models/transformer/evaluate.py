@@ -301,8 +301,8 @@ def benchmark_modes(
     return mode_results
 
 
-def print_summary(results: dict, device: torch.device, use_rope: bool) -> None:
-    print(f"\n=== Evaluation Summary (device={device}, use_rope={use_rope}) ===")
+def print_summary(results: dict, device: torch.device, use_rope: bool, use_copy: bool = False) -> None:
+    print(f"\n=== Evaluation Summary (device={device}, use_rope={use_rope}, use_copy={use_copy}) ===")
     header = (
         f"{'Mode':<15} {'Micro-F1':>9} {'Macro-F1':>9} {'ExactSet':>9} {'ParseErr':>9} "
         f"{'ms/sample':>10} {'tok/s':>8} {'Speedup':>8} {'Tok/Pass':>9} {'Alpha':>7} {'Lossless':>9}"
@@ -433,12 +433,17 @@ def main() -> None:
         max_len=max_gen_len, gamma=args.gamma, max_ngram=args.max_ngram,
         warmup_samples=args.warmup, ngram_store=ngram_store, draft_model=draft_model,
     )
-    print_summary(results, device, config.use_rope)
+    print_summary(results, device, config.use_rope, config.use_copy)
 
     if args.output_json is not None:
         args.output_json.parent.mkdir(parents=True, exist_ok=True)
         args.output_json.write_text(
-            json.dumps({"device": str(device), "use_rope": config.use_rope, "results": results}, indent=2),
+            json.dumps({
+                "device": str(device),
+                "use_rope": config.use_rope,
+                "use_copy": config.use_copy,
+                "results": results,
+            }, indent=2),
             encoding="utf-8",
         )
         print(f"\nSaved JSON report to {args.output_json}")

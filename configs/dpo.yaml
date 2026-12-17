@@ -1,0 +1,21 @@
+dataset:
+  data_dir: data/dpo_dataset
+
+pairing:
+  min_f1_gap: 0.2
+
+training:
+  output_dir: outputs/Qwen-text2kg-lora
+  beta: 0.1
+  loss_type: sigmoid
+  max_length: 1024
+  learning_rate: 0.00001
+  num_train_epochs: 2
+  per_device_train_batch_size: 4
+  per_device_eval_batch_size: 4
+  gradient_accumulation_steps: 4
+  logging_steps: 10
+  eval_strategy: epoch
+  save_strategy: epoch
+  gradient_checkpointing: true
+  seed: 42

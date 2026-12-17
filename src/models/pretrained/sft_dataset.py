@@ -11,21 +11,37 @@ def tokenize_example(example, tokenizer, max_length=384):
     ]
 
     prompt_text = tokenizer.apply_chat_template(
-        prompt_messages, tokenize=False, add_generation_prompt=True,
+        prompt_messages,
+        tokenize=False,
+        add_generation_prompt=True
     )
 
     full_text = tokenizer.apply_chat_template(
-        full_messages, tokenize=False, add_generation_prompt=False,
+        full_messages,
+        tokenize=False,
+        add_generation_prompt=False
     )
 
-    prompt_ids = tokenizer(prompt_text, add_special_tokens=False)["input_ids"]
-    full_ids = tokenizer(full_text, add_special_tokens=False)["input_ids"]
+    prompt_ids = tokenizer(
+        prompt_text,
+        add_special_tokens = False
+    )['input_ids']
+
+    full_ids = tokenizer(
+        full_text,
+        add_special_tokens=False,
+    )['input_ids']
 
 
     assert full_ids[:len(prompt_ids)] == prompt_ids, "Prompt và full không khớp prefix"
 
     prompt_len = len(prompt_ids)
-    labels = [-100] * prompt_len + full_ids[prompt_len:]
+    if prompt_len >= max_length:
+        raise ValueError(
+            f"Prompt uses {prompt_len} tokens, leaving no room for the target "
+            f"within max_length={max_length}"
+        )
+    labels = [-100] * prompt_len + full_ids[prompt_len:] #Chỉ tính loss trên phần câu trả lời
 
     full_ids = full_ids[:max_length]
     labels = labels[:max_length]

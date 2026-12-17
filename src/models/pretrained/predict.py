@@ -22,7 +22,7 @@ def load_llm(base_model, config):
         max_lora_rank=g["max_lora_rank"],
         max_loras=g["max_loras"],
         gpu_memory_utilization=g["gpu_memory_utilization"],
-        max_model_len=config["max_model_len"],
+        max_model_len=g["max_model_len"],
         dtype="half",
     )
 

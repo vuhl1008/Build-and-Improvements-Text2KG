@@ -5,7 +5,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if __package__ in (None, ""):
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.models.pretrained.train import train
+from src.models.pretrained.train_sft import train
 from src.utils.config import load_config
 
 
