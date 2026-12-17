@@ -12,7 +12,7 @@ from peft import get_peft_model
 from src.data.prepare_sft import load_raw_splits
 from src.models.pretrained.sft_dataset import apply_tokenizer
 from src.models.pretrained.loading import download_model
-from src.models.pretrained.model import build_lora_config, load_base_model
+from src.models.pretrained.model import build_lora_config, load_base_model, set_use_cache
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
@@ -41,12 +41,14 @@ def train(config):
     # Model
     model_path = download_model(config["model"])
     tokenizer, base_model = load_base_model(
-        model_path, config["model"].get("torch_dtype", "float16")
+        model_path,
+        config["model"].get("torch_dtype", "float16"),
+        use_kernels=config["model"].get("use_kernels", False),
     )
-    base_model.config.use_cache = False
+    set_use_cache(base_model, False)
 
     # Gắn LoRA trước khi đưa vào Trainer 
-    model = get_peft_model(base_model, build_lora_config(config["lora"]))
+    model = get_peft_model(base_model, build_lora_config(config["lora"], base_model))
     model.print_trainable_parameters()
 
     # Data
@@ -111,6 +113,26 @@ def train(config):
     if trainer.is_world_process_zero():
         trainer.save_model(str(final_dir))
         tokenizer.save_pretrained(str(final_dir))
+
+        gpu_count = max(1, trainer.args.n_gpu)
+        world_size = max(1, trainer.args.world_size)
+        parallel_factor = max(gpu_count, world_size)
+        metadata = {
+            "train_examples": len(train_data),
+            "validation_examples": len(validation_data),
+            "per_device_train_batch_size": t["per_device_train_batch_size"],
+            "gradient_accumulation_steps": t["gradient_accumulation_steps"],
+            "parallel_factor": parallel_factor,
+            "effective_global_batch_size": (
+                t["per_device_train_batch_size"]
+                * t["gradient_accumulation_steps"]
+                * parallel_factor
+            ),
+        }
+        (log_dir / "run_metadata.json").write_text(
+            json.dumps(metadata, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
 
         log_path = log_dir / "training_log.jsonl"
         with log_path.open("w", encoding="utf-8") as f:

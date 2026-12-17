@@ -1,5 +1,5 @@
 model:
-  id: Qwen/Qwen2.5-1.5B-Instruct
+  id: Qwen/Qwen3.5-2B
   revision: main
   cache_dir: cache/huggingface
 

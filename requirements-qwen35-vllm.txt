@@ -1,0 +1,3 @@
+-r requirements-qwen35.txt
+--extra-index-url https://wheels.vllm.ai/nightly
+vllm

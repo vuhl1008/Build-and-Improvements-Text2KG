@@ -1,0 +1,8 @@
+{
+  "train_examples": 35426,
+  "validation_examples": 1667,
+  "per_device_train_batch_size": 2,
+  "gradient_accumulation_steps": 4,
+  "parallel_factor": 2,
+  "effective_global_batch_size": 16
+}

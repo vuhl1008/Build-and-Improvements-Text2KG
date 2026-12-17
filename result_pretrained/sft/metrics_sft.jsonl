@@ -1,1 +1,0 @@
-{"level": "full_triple", "examples": 1779, "true_positives": 2526, "predicted_triples": 7000, "reference_triples": 5639, "micro_precision": 0.3608571428571429, "micro_recall": 0.44795176449725127, "micro_f1": 0.39971516733918827}

@@ -31,7 +31,7 @@ def main():
     elif args.stage == "sft":
         prediction_dir = PROJECT_ROOT / config["dataset"]["results"]
     else:
-        prediction_dir = PROJECT_ROOT / "outputs/prediction_dpo"
+        prediction_dir = PROJECT_ROOT / "outputs/prediction_qwen35_dpo"
     if not prediction_dir.is_absolute():
         prediction_dir = PROJECT_ROOT / prediction_dir
     prediction_path = prediction_dir / f"prediction_{args.stage}.jsonl"
@@ -44,6 +44,15 @@ def main():
     print(f"Full-triple Micro Precision: {metrics['micro_precision']:.4f}")
     print(f"Full-triple Micro Recall:    {metrics['micro_recall']:.4f}")
     print(f"Full-triple Micro F1:        {metrics['micro_f1']:.4f}")
+    print(
+        "Normalized Micro F1:          "
+        f"{metrics['normalized_micro_f1']:.4f}"
+    )
+    print(
+        "Literal-split malformed segments: "
+        f"{metrics['literal_split_malformed_segments']} in "
+        f"{metrics['examples_with_literal_split_malformed_segments']} examples"
+    )
     print(f"Metrics saved to: {metrics_path}")
 
 if __name__ == "__main__":

@@ -3,7 +3,7 @@
   "alpha_pattern": {},
   "arrow_config": null,
   "auto_mapping": null,
-  "base_model_name_or_path": "/kaggle/working/Build-and-Improvements-Text2KG/cache/huggingface/models--Qwen--Qwen2.5-1.5B-Instruct/snapshots/989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+  "base_model_name_or_path": "/kaggle/working/text2kg_qwen35_two_stage/cache/huggingface/models--Qwen--Qwen3.5-2B/snapshots/15852e8c16360a2fea060d615a32b45270f8a8fc",
   "bias": "none",
   "corda_config": null,
   "ensure_weight_tying": false,
@@ -32,9 +32,12 @@
   "rank_pattern": {},
   "revision": null,
   "target_modules": [
-    "v_proj",
-    "o_proj",
+    "in_proj_z",
     "q_proj",
+    "o_proj",
+    "out_proj",
+    "in_proj_qkv",
+    "v_proj",
     "k_proj"
   ],
   "target_parameters": null,

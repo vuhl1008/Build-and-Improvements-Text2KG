@@ -5,13 +5,11 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if __package__ in (None, ""):
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from vllm.lora.request import LoRARequest
-from transformers import AutoTokenizer
-
 from src.data.prepare_sft import load_raw_splits
 from src.models.pretrained.loading import download_model
-from src.models.pretrained.predict import generate_for_eval, load_llm
+from src.models.pretrained.predict import generate_for_eval, load_inference_model
 from src.utils.config import load_config
+from vllm.lora.request import LoRARequest
 
 
 def main():
@@ -26,23 +24,25 @@ def main():
     if not adapter_path.is_dir():
         raise FileNotFoundError(f"DPO adapter not found: {adapter_path}")
 
-    model_path = download_model(sft_config["model"])
-    tokenizer = AutoTokenizer.from_pretrained(adapter_path)
-    llm = load_llm(model_path, sft_config)
-    lora = LoRARequest("text2kg-dpo", 2, str(adapter_path))
-
-    processed_dir = PROJECT_ROOT / sft_config["dataset"]["processed_dir"]
-    dataset = load_raw_splits(processed_dir)
-    test_name = sft_config["dataset"]["splits"][2]
-    predictions = generate_for_eval(
-        llm,
-        tokenizer,
-        lora,
-        dataset[test_name],
+    model, tokenizer = load_inference_model(
+        download_model(sft_config["model"]),
+        adapter_path,
         sft_config,
     )
+    lora_request = LoRARequest("text2kg-dpo", 2, str(adapter_path))
 
-    prediction_dir = PROJECT_ROOT / "outputs/prediction_dpo"
+    test_name = sft_config["dataset"]["splits"][2]
+    processed_dir = PROJECT_ROOT / sft_config["dataset"]["processed_dir"]
+    dataset = load_raw_splits(processed_dir, splits=(test_name,))
+    predictions = generate_for_eval(
+        model,
+        tokenizer,
+        dataset[test_name],
+        max_tokens=sft_config["generation"]["max_tokens"],
+        lora_request=lora_request,
+    )
+
+    prediction_dir = PROJECT_ROOT / "outputs/prediction_qwen35_dpo"
     prediction_dir.mkdir(parents=True, exist_ok=True)
     prediction_path = prediction_dir / "prediction_dpo.jsonl"
     predictions.to_json(

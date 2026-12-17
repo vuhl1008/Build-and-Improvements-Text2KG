@@ -1,0 +1,9 @@
+# Qwen3.5 model support is currently on Transformers main.
+transformers @ git+https://github.com/huggingface/transformers.git@main
+datasets
+tokenizers
+huggingface-hub
+accelerate
+peft
+trl
+safetensors

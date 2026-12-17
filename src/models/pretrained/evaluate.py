@@ -1,10 +1,19 @@
 
 import json
 import re
+import unicodedata
 from pathlib import Path
 
 Triple = tuple[str, str, str]
 _SEMICOLON = re.compile(r'"(?:\\.|[^"\\])*"|&(?:[A-Za-z][A-Za-z0-9]*|#\d+|#[xX][0-9a-fA-F]+);|;')
+
+
+def _split_segments(text):
+    boundaries = [m.start() for m in _SEMICOLON.finditer(text) if m.group() == ";"]
+    return [
+        text[left + 1:right].strip()
+        for left, right in zip([-1, *boundaries], [*boundaries, len(text)])
+    ]
 
 
 def parse_triples(text):
@@ -12,15 +21,33 @@ def parse_triples(text):
     if not isinstance(text, str) or not text.strip():
         return set()
 
-    boundaries = [m.start() for m in _SEMICOLON.finditer(text) if m.group() == ";"]
-    segments = [text[left + 1:right].strip()
-                for left, right in zip([-1, *boundaries], [*boundaries, len(text)])]
     triples: set[Triple] = set()
-    for segment in segments:
+    for segment in _split_segments(text):
         parts = [part.strip() for part in segment.split("|")]
         if len(parts) == 3 and all(parts):
             triples.add((parts[0], parts[1], parts[2]))
     return triples
+
+
+def _normalize_component(value):
+    value = unicodedata.normalize("NFKC", value).casefold().strip()
+    value = value.strip("\"'").strip()
+    value = value.replace("_", " ")
+    return re.sub(r"\s+", " ", value)
+
+
+def _malformed_segment_count(text):
+    """Count malformed chunks under literal semicolon splitting for diagnostics."""
+    if not isinstance(text, str) or not text.strip():
+        return 0
+    count = 0
+    for segment in text.split(";"):
+        if not segment.strip():
+            continue
+        fields = [part.strip() for part in segment.split("|")]
+        if len(fields) != 3 or not all(fields):
+            count += 1
+    return count
 
 
 def parse(dataset):
@@ -76,4 +103,23 @@ def evaluate(prediction_path):
             rows.append(row)
 
     predictions, references = parse(rows)
-    return compute_micro_metrics(predictions, references)
+    metrics = compute_micro_metrics(predictions, references)
+
+    normalized_predictions = [
+        {tuple(_normalize_component(part) for part in triple) for triple in row}
+        for row in predictions
+    ]
+    normalized_references = [
+        {tuple(_normalize_component(part) for part in triple) for triple in row}
+        for row in references
+    ]
+    normalized_metrics = compute_micro_metrics(normalized_predictions, normalized_references)
+    for key in ("true_positives", "predicted_triples", "reference_triples",
+                "micro_precision", "micro_recall", "micro_f1"):
+        metrics[f"normalized_{key}"] = normalized_metrics[key]
+
+    malformed_segments = sum(_malformed_segment_count(row["predict"]) for row in rows)
+    malformed_examples = sum(_malformed_segment_count(row["predict"]) > 0 for row in rows)
+    metrics["examples_with_literal_split_malformed_segments"] = malformed_examples
+    metrics["literal_split_malformed_segments"] = malformed_segments
+    return metrics

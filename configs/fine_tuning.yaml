@@ -1,24 +1,25 @@
 model:
-  id: Qwen/Qwen2.5-1.5B-Instruct
+  id: Qwen/Qwen3.5-2B
   cache_dir: cache/huggingface
   revision: main
   torch_dtype: float16
+  use_kernels: false
   require_cuda: true
 
 dataset:
   raw_dir: data/raw
   processed_dir: data/processed
-  results: outputs/prediction
-  dpo_data: data/dpo_dataset
+  results: outputs/prediction_qwen35
+  dpo_data: data/dpo_dataset_qwen35
   splits: [train, validation, test]
   seed: 42
 
 training:
-  output_dir: outputs/Qwen-text2kg-lora
+  output_dir: outputs/Qwen3.5-2B-text2kg-lora
   learning_rate: 0.0001
   num_train_epochs: 2
-  per_device_train_batch_size: 4
-  per_device_eval_batch_size: 4
+  per_device_train_batch_size: 2
+  per_device_eval_batch_size: 2
   gradient_accumulation_steps: 4
   max_length: 384
   logging_steps: 10
@@ -32,7 +33,7 @@ lora:
   r: 8
   alpha: 16
   dropout: 0.1
-  target_modules: [q_proj, v_proj, k_proj, o_proj]
+  target_modules: [q_proj, k_proj, v_proj, o_proj, in_proj_qkv, in_proj_z, out_proj]
 
 generation:
   num_ans: 3

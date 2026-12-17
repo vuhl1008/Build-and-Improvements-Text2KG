@@ -26,7 +26,15 @@ def main():
         )
         print(
             f"{split}: {summary['pairs']} pairs from {summary['candidates']} candidates; "
-            f"skipped {summary['skipped']} -> {summary['output']}"
+            f"skipped {summary['skipped']}; "
+            f"chosen gold/generated={summary['chosen_from_gold']}/"
+            f"{summary['chosen_from_generated']}; "
+            f"perfect-candidate rows={summary['rows_with_perfect_candidate']}; "
+            f"candidate F1 mean/best/worst={summary['mean_candidate_f1']:.3f}/"
+            f"{summary['mean_best_candidate_f1']:.3f}/"
+            f"{summary['mean_worst_candidate_f1']:.3f}; "
+            f"mean F1 chosen/rejected={summary['mean_chosen_f1']:.3f}/"
+            f"{summary['mean_rejected_f1']:.3f} -> {summary['output']}"
         )
 
 if __name__ == "__main__":
