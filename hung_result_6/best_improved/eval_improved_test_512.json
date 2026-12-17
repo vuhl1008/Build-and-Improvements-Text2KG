@@ -1,0 +1,102 @@
+{
+  "device": "cuda",
+  "use_rope": true,
+  "use_copy": false,
+  "max_gen_len": 512,
+  "results": {
+    "greedy_cached": {
+      "quality": {
+        "overall": {
+          "count": 1779,
+          "micro_f1": 0.2943,
+          "macro_f1": 0.2402,
+          "exact_set_accuracy": 0.0984,
+          "unparseable_rate": 0.0652
+        },
+        "by_triple_count": {
+          "1": {
+            "count": 369,
+            "micro_precision": 0.0404,
+            "micro_recall": 0.0461,
+            "micro_f1": 0.0430,
+            "macro_f1": 0.0447,
+            "exact_set_accuracy": 0.0434
+          },
+          "2": {
+            "count": 349,
+            "micro_precision": 0.2366,
+            "micro_recall": 0.2536,
+            "micro_f1": 0.2448,
+            "macro_f1": 0.2552,
+            "exact_set_accuracy": 0.1805
+          },
+          ">=3": {
+            "count": 1061,
+            "micro_precision": 0.3377,
+            "micro_recall": 0.3130,
+            "micro_f1": 0.3249,
+            "macro_f1": 0.3032,
+            "exact_set_accuracy": 0.0905
+          }
+        }
+      },
+      "efficiency": {
+        "num_samples": 1779,
+        "total_time_s": 849.13449,
+        "latency_ms_per_sample": 477.31,
+        "tokens_per_second": 103.6,
+        "speedup_vs_first_mode": 1.0,
+        "mean_tokens_per_pass": 0.98,
+        "acceptance_rate": 0.0,
+        "exact_token_match_vs_first_mode": 1.0
+      }
+    },
+    "pld_v2": {
+      "quality": {
+        "overall": {
+          "count": 1779,
+          "micro_f1": 0.2943,
+          "macro_f1": 0.2402,
+          "exact_set_accuracy": 0.0984,
+          "unparseable_rate": 0.0652
+        },
+        "by_triple_count": {
+          "1": {
+            "count": 369,
+            "micro_precision": 0.0404,
+            "micro_recall": 0.0461,
+            "micro_f1": 0.0430,
+            "macro_f1": 0.0447,
+            "exact_set_accuracy": 0.0434
+          },
+          "2": {
+            "count": 349,
+            "micro_precision": 0.2366,
+            "micro_recall": 0.2536,
+            "micro_f1": 0.2448,
+            "macro_f1": 0.2552,
+            "exact_set_accuracy": 0.1805
+          },
+          ">=3": {
+            "count": 1061,
+            "micro_precision": 0.3377,
+            "micro_recall": 0.3130,
+            "micro_f1": 0.3249,
+            "macro_f1": 0.3032,
+            "exact_set_accuracy": 0.0905
+          }
+        }
+      },
+      "efficiency": {
+        "num_samples": 1779,
+        "total_time_s": 465.19071,
+        "latency_ms_per_sample": 261.49,
+        "tokens_per_second": 189.1,
+        "speedup_vs_first_mode": 1.83,
+        "mean_tokens_per_pass": 2.04,
+        "acceptance_rate": 0.313,
+        "exact_token_match_vs_first_mode": 1.0
+      }
+    }
+  }
+}
