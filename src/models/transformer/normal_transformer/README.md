@@ -6,33 +6,59 @@ Baseline ghép `Encoder`, `Decoder` và `TransformerEmbedding` của repo. Mỗi
 
 Lượt chạy Colab `base-01` đạt **Micro F1 23,43% với beam 3** trên 1.779 văn bản test. Beam 3 sinh đúng toàn bộ tập triple ở 78 văn bản. Greedy đạt Micro F1 22,83% và đúng toàn bộ tập triple ở 77 văn bản.
 
-Mô hình có **46.235.648 tham số**. Tokenizer BPE được học từ 35.426 mẫu train. Lượt chạy dùng 1.667 mẫu validation, seed 42, batch train 16, Adam với learning rate 0,0001 và giới hạn 512 vị trí. Cả hai chế độ giải mã dùng cùng checkpoint, cùng giới hạn 512 token sinh và cùng tập test. Colab hiển thị khoảng **54 phút huấn luyện** trên GPU CUDA và **7 phút cho cả hai lượt đánh giá**. Ảnh log chỉ xác nhận thiết bị CUDA. Tên GPU, dung lượng bộ nhớ và độ dài lớn nhất thực tế của từng split có thể tra trong các báo cáo JSON của lượt chạy.
+Mô hình có **46.235.648 tham số**. Tokenizer BPE được học từ 35.426 mẫu train. Lượt chạy dùng 1.667 mẫu validation, seed 42, batch train 16, Adam với learning rate 0,0001 và giới hạn 512 vị trí. Cả hai chế độ giải mã dùng cùng checkpoint, batch 8, giới hạn 512 token sinh và cùng tập test.
+
+Trên GPU **Tesla T4**, tổng thời gian chạy là **1 giờ 1 phút 27 giây**, gồm 54 phút 18 giây huấn luyện và 7 phút 9 giây cho hai lượt đánh giá. Các mốc này được làm tròn từ `elapsed_seconds` trong [báo cáo huấn luyện](best/run-01/training.json) và hai báo cáo test bên dưới.
 
 ### Loss và checkpoint
 
-| Epoch | Train loss | Validation loss |
-|---:|---:|---:|
-| 1 | 2,7112 | 0,9419 |
-| 2 | 0,6536 | 0,3382 |
-| 3 | 0,2881 | 0,2191 |
-| 4 | 0,1814 | 0,1664 |
-| 5 | 0,1356 | 0,1425 |
-| 6 | 0,1084 | 0,1364 |
-| 7 | 0,0924 | 0,1336 |
-| 8 | 0,0798 | 0,1267 |
-| 9 | 0,0710 | 0,1285 |
-| **10** | **0,0640** | **0,1235** |
+| Epoch | Train loss | Validation loss | Thời gian chạy (giây) |
+|---:|---:|---:|---:|
+| 1 | 2,7112 | 0,9419 | 319,77 |
+| 2 | 0,6536 | 0,3382 | 325,17 |
+| 3 | 0,2881 | 0,2191 | 324,50 |
+| 4 | 0,1814 | 0,1664 | 324,09 |
+| 5 | 0,1356 | 0,1425 | 324,22 |
+| 6 | 0,1084 | 0,1364 | 323,06 |
+| 7 | 0,0924 | 0,1336 | 322,91 |
+| 8 | 0,0798 | 0,1267 | 322,94 |
+| 9 | 0,0710 | 0,1285 | 323,71 |
+| **10** | **0,0640** | **0,1235** | **321,04** |
+
+Mười epoch mất 3.231,40 giây, gồm cả validation và lưu checkpoint. Tổng thời gian huấn luyện là **3.257,82 giây** khi tính thêm thời gian chuẩn bị và các bước ngoài vòng đo từng epoch.
+
+### Số token dùng để tính loss
+
+| Tập | Số mẫu mỗi lượt | Token nguồn mỗi lượt | Token nhãn mỗi lượt | Số lượt | Tổng token nhãn |
+|---|---:|---:|---:|---:|---:|
+| Train | 35.426 | 1.156.081 | 1.465.189 | 10 | 14.651.890 |
+| Validation | 1.667 | 54.538 | 68.587 | 10 | 685.870 |
+| Test | 1.779 | 77.975 | 112.137 | 2 | 224.274 |
+
+Số token được đếm bằng [tokenizer của lượt chạy](best/run-01/tokenizer.json) theo [cách tạo dữ liệu](../dataset.py). Nguồn gồm BOS và EOS. Nhãn gồm EOS, loại BOS và PAD. Mỗi lượt đánh giá test đều tính lại loss trên cùng bộ nhãn.
 
 Epoch 10 có validation loss thấp nhất và được lưu vào `best.pt`. **Test loss là 5,7705** ở cả hai lượt đánh giá. Loss được tính bằng teacher forcing trên cùng checkpoint và nhãn chuẩn. Các chỉ số bên dưới được tính từ triple do mô hình tự sinh.
 
 ### Đánh giá full triple trên toàn bộ test
 
-| Cách giải mã | Micro Precision | Micro Recall | Micro F1 | Macro F1 theo văn bản | Exact-set Accuracy | Văn bản có lỗi parse |
-|---|---:|---:|---:|---:|---:|---:|
-| Greedy | 22,50% | 23,16% | 22,83% | 19,05% | 4,33% (77) | 2,30% (41) |
-| Beam 3 | 23,28% | 23,59% | 23,43% | 19,51% | 4,38% (78) | 0,39% (7) |
+| Cách giải mã | Micro Precision | Micro Recall | Micro F1 | Macro F1 theo văn bản | Exact-set Accuracy | Văn bản có lỗi parse | Thời gian chạy (giây) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| [Greedy](best/run-01/test-greedy-max512.json) | 22,50% | 23,16% | 22,83% | 19,05% | 4,33% (77) | 2,30% (41) | 204,50 |
+| [Beam 3](best/run-01/test-beam3-max512.json) | 23,28% | 23,59% | 23,43% | 19,51% | 4,38% (78) | 0,39% (7) | 224,64 |
 
 Beam 3 giảm số văn bản có lỗi parse từ 41 xuống 7. Mức tăng Micro F1 là 0,61 điểm phần trăm, tính từ số liệu trước khi làm tròn. Với beam 3, 99,61% đầu ra parse thành công nhưng chỉ 23,28% triple dự đoán khớp cả subject, predicate và object.
+
+### Thời gian giải mã và token đầu ra
+
+| Cách giải mã | Giải mã (giây) | ms/mẫu | Token đầu ra | Token/mẫu | Token/giây |
+|---|---:|---:|---:|---:|---:|
+| [Greedy](best/run-01/test-greedy-max512-predictions.jsonl) | 193,92 | 109,01 | 89.861 | 50,51 | 463,39 |
+| [Beam 3](best/run-01/test-beam3-max512-predictions.jsonl) | 213,36 | 119,93 | 87.680 | 49,29 | 410,95 |
+| **Cả hai lượt** | **407,28** | **114,47** | **177.541** | **49,90** | **435,92** |
+
+Hai lượt đánh giá mất **429,13 giây**, trong đó **407,28 giây** dành cho giải mã (`decode_seconds`). Tốc độ tính trên thời gian giải mã. Dòng tổng tính trên 3.558 dự đoán.
+
+Các tệp JSONL chỉ lưu văn bản. Số token đầu ra được đếm bằng cách mã hóa lại trường `prediction` bằng tokenizer BPE của lượt chạy, bỏ BOS và EOS, chỉ tính kết quả cuối cùng của mỗi mẫu. Số này có thể khác số ID mô hình đã sinh khi BPE tách lại chuỗi.
 
 ### Kết quả greedy theo số triple tham chiếu
 

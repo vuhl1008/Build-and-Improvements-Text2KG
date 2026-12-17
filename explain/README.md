@@ -132,23 +132,29 @@ Toàn bộ kết quả dưới đây chạy trên **Kaggle GPU (CUDA)** với Ta
 
 ### 6.1. So sánh Tốc độ & Tính Lossless trên toàn bộ tập Test (1.779 mẫu)
 
-#### Tại $\gamma = 4$ (`hung_result_2/eval_all_5_modes_g4.json`):
+Cả 8 lượt chạy đều đạt **Micro-F1 29,10%**, Macro-F1 23,89%, Exact-set 9,78% và tỷ lệ lỗi parse 6,91%. Nhanh nhất là **`pld_v2` với γ = 6**, mất khoảng **8 phút 14 giây** để sinh khoảng **87,7 nghìn token** trên 1.779 mẫu.
 
-| Chế độ | Micro-F1 | Macro-F1 | Exact-set | Parse Err | ms/mẫu | tok/s | Speedup | Tok/Pass | Alpha ($\alpha$) | Lossless |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `greedy` (no-cache) | 29.10% | 23.89% | 9.78% | 6.91% | 579.58 | 85.0 | 1.00× | 0.98 | 0.0% | 100.0% |
-| `greedy_cached` | 29.10% | 23.89% | 9.78% | 6.91% | 500.47 | 98.5 | 1.16× | 0.98 | 0.0% | **100.0%** |
-| `pld` (gốc) | 29.10% | 23.89% | 9.78% | 6.91% | 407.25 | 121.0 | 1.42× | 1.29 | 17.8% | **100.0%** |
-| **`pld_v2` (WebNLG)** | **29.10%** | **23.89%** | **9.78%** | **6.91%** | **291.98** | **168.8** | **1.98×** | **1.92** | **37.7%** | **100.0%** |
-| `draft_model` (2L) | 29.10% | 23.89% | 9.78% | 6.91% | 534.98 | 92.1 | 1.08× | 2.38 | 37.7% | **100.0%** |
+Hai báo cáo chỉ lưu `ms/mẫu` và `tok/s` đã làm tròn. Thời gian giải mã ước tính bằng `số mẫu × ms/mẫu ÷ 1.000` giây. Tổng token đầu ra ước tính bằng `thời gian giải mã (giây) × tok/s`. Các chế độ trong cùng một bảng sinh chuỗi token trùng nhau 100%, nên dùng chung số token ước tính trung bình của bảng. Thời gian chỉ tính phần giải mã, loại trừ khởi động GPU và chấm điểm.
 
-#### Tại $\gamma = 6$ (`hung_result_2/eval_spec_g6.json`):
+#### Tại $\gamma = 4$ ([kết quả 5 chế độ](../hung_result_2/eval_all_5_modes_g4.json))
 
-| Chế độ | ms/mẫu | tok/s | Speedup vs. `greedy_cached` | Speedup vs. `greedy` | Tok/Pass | Alpha ($\alpha$) | Lossless |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| `greedy_cached` | 504.70 | 97.6 | 1.00× | 1.15× | 0.98 | 0.0% | 100.0% |
-| **`pld_v2` (WebNLG)** | **277.42** | **177.6** | **1.82×** | **2.09×** | **2.04** | **31.3%** | **100.0%** |
-| `draft_model` (2L) | 612.94 | 80.4 | 0.82× | 0.95× | 2.58 | 29.3% | 100.0% |
+| Chế độ | Thời gian chạy (phút:giây) | Token đầu ra | ms/mẫu | tok/s | Speedup so với `greedy` | Tok/Pass | Alpha ($\alpha$) | Lossless |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `greedy` (no-cache) | 17:11 | ≈ 87.700 | 579,58 | 85,0 | 1,00× | 0,98 | 0,0% | 100,0% |
+| `greedy_cached` | 14:50 | ≈ 87.700 | 500,47 | 98,5 | 1,16× | 0,98 | 0,0% | 100,0% |
+| `pld` (gốc) | 12:04 | ≈ 87.700 | 407,25 | 121,0 | 1,42× | 1,29 | 17,8% | 100,0% |
+| **`pld_v2` (WebNLG)** | **08:39** | **≈ 87.700** | **291,98** | **168,8** | **1,98×** | **1,92** | **37,7%** | **100,0%** |
+| `draft_model` (2L) | 15:52 | ≈ 87.700 | 534,98 | 92,1 | 1,08× | 2,38 | 37,7% | 100,0% |
+
+#### Tại $\gamma = 6$ ([kết quả 3 chế độ](../hung_result_2/eval_spec_g6.json))
+
+| Chế độ | Thời gian chạy (phút:giây) | Token đầu ra | ms/mẫu | tok/s | Speedup so với `greedy_cached` | Speedup so với `greedy` | Tok/Pass | Alpha ($\alpha$) | Lossless |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `greedy_cached` | 14:58 | ≈ 87.700 | 504,70 | 97,6 | 1,00× | 1,15× | 0,98 | 0,0% | 100,0% |
+| **`pld_v2` (WebNLG)** | **08:14** | **≈ 87.700** | **277,42** | **177,6** | **1,82×** | **2,09×** | **2,04** | **31,3%** | **100,0%** |
+| `draft_model` (2L) | 18:10 | ≈ 87.700 | 612,94 | 80,4 | 0,82× | 0,95× | 2,58 | 29,3% | 100,0% |
+
+Cộng cả 8 lượt test trước khi làm tròn, thời gian giải mã khoảng **1 giờ 49 phút 59 giây** cho **701,3 nghìn token**. Mỗi lượt đều chạy lại cùng tập test. Cột so với `greedy` ở γ = 6 dùng mốc 579,58 ms/mẫu từ bảng γ = 4.
 
 > **Phát hiện quan trọng (khớp lý thuyết $\text{Speedup} = \frac{E[\text{tokens}]}{\gamma c + 1}$)**:
 > - Dù `draft_model` (2L) đạt số token chấp nhận mỗi pass cao hơn (`2.38` và `2.58` so với `1.92` và `2.04` của `pld_v2`), **wall-clock latency của `draft_model` lại chậm hơn rõ rệt** (`1.08×` ở $\gamma=4$, thậm chí giảm còn `0.82×` ở $\gamma=6$).
@@ -157,6 +163,8 @@ Toàn bộ kết quả dưới đây chạy trên **Kaggle GPU (CUDA)** với Ta
 ---
 
 ### 6.2. Phân tích Chất lượng: Validation (Seen Domains) vs. Test (Seen + Unseen)
+
+Trên [tập validation](../hung_result_2/eval_validation_seen.json), `greedy_cached` giải mã 1.667 mẫu trong khoảng **11 phút 22 giây**, tương đương **66,9 nghìn token** ở 98,1 token/giây (408,98 ms/mẫu).
 
 | Tập dữ liệu | Số mẫu | Micro-F1 | Macro-F1 | Exact-set | Parse Err | Nhóm 1 triple (F1 / Exact) | Nhóm 2 triples (F1 / Exact) | Nhóm ≥3 triples (F1 / Exact) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -170,6 +178,19 @@ Toàn bộ kết quả dưới đây chạy trên **Kaggle GPU (CUDA)** với Ta
    - `SRC`: *"MotorSport Vision is located in the city of Fawkham."*
    - `REF`: `MotorSport_Vision | city | Fawkham`
    - `PRED`: `Motor_Friedkham | city | Visayor,_F.C.`
+
+---
+
+### 6.3. Lượt đánh giá riêng trong `result_hung`
+
+[Báo cáo này](../result_hung/eval_improved.json) lưu trực tiếp `total_time_s` và `total_tokens` cho 1.779 mẫu. Cả ba chế độ đạt Micro-F1 29,39%. Các số liệu này được tổng hợp riêng vì kết quả khác lượt test ở mục 6.1.
+
+| Chế độ | Thời gian giải mã (giây) | Token đầu ra | Token/giây |
+|---|---:|---:|---:|
+| `greedy` | 1.017,11 | 87.958 | 86,48 |
+| `greedy_cached` | 915,44 | 87.958 | 96,08 |
+| `pld` | 765,66 | 87.958 | 114,88 |
+| **Cả ba lượt** | **2.698,21** | **263.874** | **97,80** |
 
 ---
 
