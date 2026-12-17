@@ -16,7 +16,7 @@ class Encoder(nn.Module):
     def __init__(
         self, d_model: int, num_heads: int, d_ff: int, num_layers: int,
         dropout: float = 0.0, *, freeze: bool = False, use_rope: bool = False,
-        max_len: int = 512, pre_norm: bool = False,
+        max_len: int = 512, pre_norm: bool = False, num_kv_heads: int | None = None,
     ) -> None:
         super().__init__()
         if num_layers < 1:
@@ -25,6 +25,7 @@ class Encoder(nn.Module):
             EncoderBlock(
                 d_model, num_heads, d_ff, dropout, freeze=freeze,
                 use_rope=use_rope, max_len=max_len, pre_norm=pre_norm,
+                num_kv_heads=num_kv_heads,
             )
             for _ in range(num_layers)
         )

@@ -22,6 +22,7 @@ class Text2KGTransformer(nn.Module):
         self.pre_norm = config.pre_norm
         self.tie_weights = config.tie_weights
         self.use_copy = config.use_copy
+        self.num_kv_heads = config.num_kv_heads or config.num_heads
         self.max_len = config.max_len
         self.embedding = TransformerEmbedding(
             vocab_size, config.d_model, padding_idx=PAD_ID,
@@ -31,10 +32,12 @@ class Text2KGTransformer(nn.Module):
         self.encoder = Encoder(
             config.d_model, config.num_heads, config.d_ff, config.num_layers, config.dropout,
             use_rope=config.use_rope, max_len=config.max_len, pre_norm=config.pre_norm,
+            num_kv_heads=config.num_kv_heads,
         )
         self.decoder = Decoder(
             config.d_model, config.num_heads, config.d_ff, config.num_layers, config.dropout,
             use_rope=config.use_rope, max_len=config.max_len, pre_norm=config.pre_norm,
+            num_kv_heads=config.num_kv_heads,
         )
         for module in (self.encoder, self.decoder):
             for parameter in module.parameters():
