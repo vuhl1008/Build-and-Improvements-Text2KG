@@ -18,18 +18,23 @@ class DecoderBlock(nn.Module):
     def __init__(
         self, d_model: int, num_heads: int, d_ff: int, dropout: float = 0.0, *,
         freeze: bool = False, use_rope: bool = False, max_len: int = 512, pre_norm: bool = False,
+        num_kv_heads: int | None = None, use_rmsnorm: bool = False,
     ):
         super().__init__()
         self.pre_norm = pre_norm
         # RoPE is applied only to self-attention, never cross-attention.
+        # GQA (num_kv_heads < num_heads) shrinks both Self-Attn and Cross-Attn KV caches by (num_heads // num_kv_heads)x.
         self.self_attention = MultiHeadAttention(
-            d_model, num_heads, dropout=dropout, freeze=freeze, use_rope=use_rope, max_len=max_len,
+            d_model, num_heads, dropout=dropout, freeze=freeze, use_rope=use_rope,
+            max_len=max_len, num_kv_heads=num_kv_heads,
         )
-        self.residual1 = ResidualConnection(d_model, dropout=dropout, freeze=freeze)
-        self.cross_attention = MultiHeadAttention(d_model, num_heads, dropout=dropout, freeze=freeze)
-        self.residual2 = ResidualConnection(d_model, dropout=dropout, freeze=freeze)
+        self.residual1 = ResidualConnection(d_model, dropout=dropout, freeze=freeze, use_rmsnorm=use_rmsnorm)
+        self.cross_attention = MultiHeadAttention(
+            d_model, num_heads, dropout=dropout, freeze=freeze, num_kv_heads=num_kv_heads,
+        )
+        self.residual2 = ResidualConnection(d_model, dropout=dropout, freeze=freeze, use_rmsnorm=use_rmsnorm)
         self.feed_forward = FeedForward(d_model, d_ff, dropout=dropout, freeze=freeze)
-        self.residual3 = ResidualConnection(d_model, dropout=dropout, freeze=freeze)
+        self.residual3 = ResidualConnection(d_model, dropout=dropout, freeze=freeze, use_rmsnorm=use_rmsnorm)
 
     def forward(
         self, x: Tensor, memory: Tensor, *, tgt_padding_mask: Tensor | None = None,

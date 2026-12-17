@@ -1,0 +1,225 @@
+{
+  "total_samples": 1779,
+  "overall_error_counts": {
+    "wrong_predicate": 1238,
+    "hallucinated_extra_triples": 291,
+    "wrong_entity": 775,
+    "unseen_predicate_in_ref": 528,
+    "missing_triples": 491,
+    "unparseable": 91,
+    "format_mismatch_only": 1
+  },
+  "by_triple_count": {
+    "1": {
+      "count": 369,
+      "exact_set_accuracy": 0.05962059620596206,
+      "unseen_pred_rate": 0.1951219512195122,
+      "seen_count": 297,
+      "seen_exact_set_accuracy": 0.07407407407407407,
+      "unseen_count": 72,
+      "unseen_exact_set_accuracy": 0.0,
+      "error_counts": {
+        "wrong_entity": 157,
+        "wrong_predicate": 179,
+        "hallucinated_extra_triples": 45,
+        "unseen_predicate_in_ref": 72,
+        "unparseable": 11,
+        "missing_triples": 9,
+        "format_mismatch_only": 1
+      }
+    },
+    "2": {
+      "count": 349,
+      "exact_set_accuracy": 0.1833810888252149,
+      "unseen_pred_rate": 0.22636103151862463,
+      "seen_count": 270,
+      "seen_exact_set_accuracy": 0.23703703703703705,
+      "unseen_count": 79,
+      "unseen_exact_set_accuracy": 0.0,
+      "error_counts": {
+        "hallucinated_extra_triples": 69,
+        "wrong_entity": 141,
+        "wrong_predicate": 220,
+        "unseen_predicate_in_ref": 79,
+        "missing_triples": 56,
+        "unparseable": 13
+      }
+    },
+    ">=3": {
+      "count": 1061,
+      "exact_set_accuracy": 0.06974552309142319,
+      "unseen_pred_rate": 0.35532516493873706,
+      "seen_count": 684,
+      "seen_exact_set_accuracy": 0.10818713450292397,
+      "unseen_count": 377,
+      "unseen_exact_set_accuracy": 0.0,
+      "error_counts": {
+        "wrong_predicate": 839,
+        "unseen_predicate_in_ref": 377,
+        "wrong_entity": 477,
+        "missing_triples": 426,
+        "hallucinated_extra_triples": 177,
+        "unparseable": 67
+      }
+    }
+  },
+  "sample_errors": [
+    {
+      "bucket": "1",
+      "source": "MotorSport Vision is located in the city of Fawkham.",
+      "reference": "MotorSport_Vision | city | Fawkham",
+      "prediction": "MotorSportion | city | Fawkham",
+      "categories": [
+        "wrong_entity"
+      ],
+      "unseen_ref_preds": []
+    },
+    {
+      "bucket": "1",
+      "source": "Olga Bondareva died on December 9, 1991.",
+      "reference": "Olga_Bondareva | deathDate | 1991-12-09",
+      "prediction": "(lga_Bondareva | deathDate | \"1998-07-03\"",
+      "categories": [
+        "wrong_entity"
+      ],
+      "unseen_ref_preds": []
+    },
+    {
+      "bucket": "1",
+      "source": "The population density of Ciudad Ayala is 1604.0.",
+      "reference": "Ciudad_Ayala | populationDensity | 1604.0",
+      "prediction": "Ciudad_Manala | density | 1604.0 (gramPerCubala)",
+      "categories": [
+        "wrong_predicate"
+      ],
+      "unseen_ref_preds": []
+    },
+    {
+      "bucket": "1",
+      "source": "Piotr Hallmann was born on August 25, 1987.",
+      "reference": "Piotr_Hallmann | birthDate | 1987-08-25",
+      "prediction": "Piotr_Hall | completionDate | 1987-08-16",
+      "categories": [
+        "wrong_predicate"
+      ],
+      "unseen_ref_preds": []
+    },
+    {
+      "bucket": "1",
+      "source": "The Darlington town has an area code of 01325.",
+      "reference": "Darlington | areaCode | 01325",
+      "prediction": "Darl_Town | areaCode | 013255",
+      "categories": [
+        "wrong_entity"
+      ],
+      "unseen_ref_preds": []
+    },
+    {
+      "bucket": "1",
+      "source": "The official language of Israel is modern Hebrew.",
+      "reference": "Israel | officialLanguage | Modern_Hebrew",
+      "prediction": "Israel | officialLanguage | Israel_language",
+      "categories": [
+        "wrong_entity"
+      ],
+      "unseen_ref_preds": []
+    },
+    {
+      "bucket": "1",
+      "source": "Darinka Dentcheva developed a theory influenced by Andrzej Piotr Ruszczyński.",
+      "reference": "Darinka_Dentcheva | influencedBy | Andrzej_Piotr_Ruszczyński",
+      "prediction": "RuszczyŞeveloczy | region | Darinka ; Darinka_peveloy | parentCompany | Andrze_Stentcheva",
+      "categories": [
+        "hallucinated_extra_triples",
+        "wrong_predicate"
+      ],
+      "unseen_ref_preds": []
+    },
+    {
+      "bucket": "1",
+      "source": "Lady Anne Monson's spouse was George Monson.",
+      "reference": "Lady_Anne_Monson | spouse | George_Monson",
+      "prediction": "Lady_Monson | spouse | George_Monson",
+      "categories": [
+        "wrong_entity"
+      ],
+      "unseen_ref_preds": []
+    },
+    {
+      "bucket": "1",
+      "source": "Gdynia city in Poland has time zone of UTC +2 .",
+      "reference": "Gdynia,_Poland | utcOffset | +2",
+      "prediction": "Poland | timeZone | Gdynia_zone",
+      "categories": [
+        "wrong_predicate"
+      ],
+      "unseen_ref_preds": []
+    },
+    {
+      "bucket": "1",
+      "source": "The total area of the city of Detroit is 370.03 square kilometers.",
+      "reference": "Detroit | areaTotal | 370.03",
+      "prediction": "Detroit | areaTotal | 370.03 (square kilometres)",
+      "categories": [
+        "wrong_entity"
+      ],
+      "unseen_ref_preds": []
+    },
+    {
+      "bucket": "1",
+      "source": "The music of the film English Without Tears is composed by Nicholas Brodszky.",
+      "reference": "English_Without_Tears | musicComposer | Nicholas_Brodszky",
+      "prediction": "Eurolas | leader | Nicholas_Brodsz ; Barny_Cakes | genre | Film",
+      "categories": [
+        "hallucinated_extra_triples",
+        "unseen_predicate_in_ref",
+        "wrong_predicate"
+      ],
+      "unseen_ref_preds": [
+        "musicComposer"
+      ]
+    },
+    {
+      "bucket": "1",
+      "source": "Cecil Parker had a main role in It's Great to Be Young.",
+      "reference": "It's_Great_to_Be_Young_(1956_film) | starring | Cecil_Parker",
+      "prediction": "Cecil_Parker | followedBy | Cecil_Parker ; Above_the_Veil | precededBy | Cecil_Parker",
+      "categories": [
+        "hallucinated_extra_triples",
+        "wrong_predicate"
+      ],
+      "unseen_ref_preds": []
+    },
+    {
+      "bucket": "1",
+      "source": "The movie \"Super Capers\" was directed by Ray Griggs.",
+      "reference": "Super_Capers | director | Ray_Griggs_(director)",
+      "prediction": "Super_League | movieie | Ray_Capers",
+      "categories": [
+        "wrong_predicate"
+      ],
+      "unseen_ref_preds": []
+    },
+    {
+      "bucket": "1",
+      "source": "Expect a Miracle's genre is easy listening.",
+      "reference": "Expect_a_Miracle | genre | Easy_listening",
+      "prediction": "Expectle | genre | Miracle",
+      "categories": [
+        "wrong_entity"
+      ],
+      "unseen_ref_preds": []
+    },
+    {
+      "bucket": "1",
+      "source": "Squeeze was followed by the album 1969: The Velvet Underground Live.",
+      "reference": "Squeeze_(The_Velvet_Underground_album) | followedBy | 1969:_The_Velvet_Underground_Live",
+      "prediction": "Squeeze_music | stylisticOrigin | Porketet_Under ; Aee_Glastonbury_Romance | abbreviation | \"Squeeze\"",
+      "categories": [
+        "hallucinated_extra_triples",
+        "wrong_predicate"
+      ],
+      "unseen_ref_preds": []
+    }
+  ]
+}
