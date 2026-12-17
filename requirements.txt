@@ -4,6 +4,5 @@ tokenizers
 huggingface-hub
 accelerate
 peft
-trl
 torchao==0.16.0
 vllm

@@ -5,5 +5,4 @@ tokenizers
 huggingface-hub
 accelerate
 peft
-trl
 safetensors

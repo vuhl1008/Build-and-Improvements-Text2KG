@@ -1,32 +1,46 @@
 # Build-and-Improvements-Text2KG
 
-## Chạy pipeline pretrained SFT và DPO
+## Chạy pipeline pretrained SFT
 
-Chạy các lệnh theo thứ tự từ thư mục gốc repo:
+Chạy theo thứ tự từ thư mục gốc repo:
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements-qwen35.txt
+pip install --no-cache-dir -r requirements-qwen35-vllm.txt
 python scripts/download_assets.py
 python scripts/prepare_data_sft.py
 python scripts/run_train_sft.py
 python scripts/run_predict.py
-python scripts/run_evaluate.py --stage sft
-python scripts/prepare_data_dpo.py
-python scripts/run_train_dpo.py
-python scripts/run_predict_dpo.py
-python scripts/run_evaluate.py --stage dpo
+python scripts/run_evaluate.py
 ```
 
-`run_predict.py` lưu dự đoán SFT tại `outputs/prediction/prediction_sft.jsonl` và tạo candidates cho DPO. `prepare_data_dpo.py` dùng ngưỡng trong `configs/dpo.yaml` để tạo pairs trong `data/dpo_dataset/pairs/`.
+Dự đoán SFT được lưu tại `outputs/prediction_qwen35/prediction_sft.jsonl`; metrics nằm cạnh tệp đó.
 
-`run_predict_dpo.py` lưu dự đoán DPO tại `outputs/prediction_dpo/prediction_dpo.jsonl`. Evaluate lưu metrics cạnh prediction, lần lượt là `metrics_sft.jsonl` và `metrics_dpo.jsonl`.
+Để thử self-consistency và chọn ngưỡng biểu quyết triple trên validation, chạy:
+
+```bash
+python self_consistency_validation.py
+```
+
+Mặc định script sinh 5 candidate cho mỗi mẫu, so sánh các ngưỡng vote `k=1..5` với greedy baseline, và lưu toàn bộ kết quả trong `outputs/self_consistency_qwen35/validation/`. Có thể chạy nhanh một phần validation bằng `--max-examples 10`.
+
+Sau khi chọn `selected_threshold` trong validation `summary.json`, áp dụng ngưỡng đó trên test (giữ nguyên số mẫu và sampling settings):
+
+```bash
+python self_consistency_validation.py --split test --threshold 2
+```
+
+Thay `2` bằng ngưỡng validation thực tế. Chế độ test chỉ chạy ngưỡng đã chọn, không quét lại `k`.
+
+Notebook Kaggle tự chạy hai bước trên, không train lại: [self_consistency_qwen35_kaggle.ipynb](notebooks/self_consistency_qwen35_kaggle.ipynb).
 
 Có thể chạy SFT trên hai GPU bằng:
 
 ```bash
 CUDA_VISIBLE_DEVICES=0,1 torchrun --standalone --nproc_per_node=2 scripts/run_train_sft.py
 ```
-Chạy scripts/prepare_data.py để làm sạch dữ liệu và lưu vào processed
+
+Chạy `scripts/prepare_data.py` để làm sạch dữ liệu của nhánh Transformer base.
 
 ## Thời gian chạy và số token trên WebNLG
 

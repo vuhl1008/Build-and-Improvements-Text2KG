@@ -66,32 +66,3 @@ def generate_for_eval(
         "target": texts["target"],
         "predict": [output.outputs[0].text.strip() for output in outputs],
     })
-
-
-def generate_for_dpo(
-    llm,
-    tokenizer,
-    texts,
-    num_ans=3,
-    temperature=0.8,
-    top_p=0.9,
-    max_tokens=256,
-    lora_request=None,
-):
-    prompts = [build_prompt(text, tokenizer) for text in texts["input"]]
-    params = SamplingParams(
-        n=num_ans,
-        temperature=temperature,
-        top_p=top_p,
-        max_tokens=max_tokens,
-        stop_token_ids=_stop_token_ids(tokenizer),
-    )
-    outputs = llm.generate(prompts, params, lora_request=lora_request)
-    return Dataset.from_dict({
-        "input": texts["input"],
-        "target": texts["target"],
-        "predict": [
-            [candidate.text.strip() for candidate in output.outputs]
-            for output in outputs
-        ],
-    })

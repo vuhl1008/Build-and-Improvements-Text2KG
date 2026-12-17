@@ -15,27 +15,19 @@ def main():
     config = load_config(PROJECT_ROOT / "configs/fine_tuning.yaml")
     parser = argparse.ArgumentParser(description="Evaluate saved Text2KG predictions")
     parser.add_argument(
-        "--stage",
-        choices=("sft", "dpo"),
-        default="sft",
-        help="Which model's predictions to evaluate",
-    )
-    parser.add_argument(
         "--prediction-dir",
         type=Path,
-        help="Override the default prediction directory for the selected stage",
+        help="Override the default prediction directory",
     )
     args = parser.parse_args()
     if args.prediction_dir is not None:
         prediction_dir = args.prediction_dir
-    elif args.stage == "sft":
-        prediction_dir = PROJECT_ROOT / config["dataset"]["results"]
     else:
-        prediction_dir = PROJECT_ROOT / "outputs/prediction_qwen35_dpo"
+        prediction_dir = PROJECT_ROOT / config["dataset"]["results"]
     if not prediction_dir.is_absolute():
         prediction_dir = PROJECT_ROOT / prediction_dir
-    prediction_path = prediction_dir / f"prediction_{args.stage}.jsonl"
-    metrics_path = prediction_dir / f"metrics_{args.stage}.jsonl"
+    prediction_path = prediction_dir / "prediction_sft.jsonl"
+    metrics_path = prediction_dir / "metrics_sft.jsonl"
 
     metrics = evaluate(prediction_path)
     metrics_path.parent.mkdir(parents=True, exist_ok=True)

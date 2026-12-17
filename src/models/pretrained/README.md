@@ -1,194 +1,171 @@
-# Text2KG với mô hình Qwen3.5-2B
+# Text2KG với mô hình pretrained Qwen3.5-2B
 
-Tài liệu mô tả bài toán trích xuất bộ ba tri thức từ văn bản bằng mô hình ngôn ngữ đã tiền huấn luyện. Phương pháp hiện thực trong repo gồm supervised fine-tuning (SFT) bằng LoRA và giai đoạn tối ưu preference bằng Direct Preference Optimization (DPO). Phần kết quả thực nghiệm sẽ được bổ sung sau khi hoàn tất các lượt chạy.
+Tài liệu này mô tả nhánh **pretrained model** của dự án: supervised fine-tuning (SFT) Qwen3.5-2B bằng LoRA và cải tiến suy luận self-consistency. Kiến trúc Transformer tự cài đặt từ đầu được trình bày riêng trong [README Transformer](../transformer/README.md).
 
-## 1. Bài toán
+## Bài toán và dữ liệu
 
-Cho văn bản đầu vào bằng tiếng Anh, mô hình sinh ra một hoặc nhiều bộ ba tri thức có dạng:
+Đầu vào là câu hoặc đoạn văn tiếng Anh; đầu ra là một hay nhiều bộ ba tri thức theo dạng:
 
 ```text
 subject | relation | object
 ```
 
-Nhiều bộ ba trong cùng văn bản được nối bằng dấu chấm phẩy:
+Nhiều bộ ba được nối bằng ` ; `. Ví dụ:
 
 ```text
-subject_1 | relation_1 | object_1 ; subject_2 | relation_2 | object_2
+The leader of Aarhus is Jacob Bundsgaard.
+→ Aarhus | leader | Jacob_Bundsgaard
 ```
 
-Ví dụ:
+Dự án dùng WebNLG. Dữ liệu thô có danh sách triple trong `input` và câu diễn đạt trong `target`; bước chuẩn bị đảo chiều thành câu làm đầu vào và chuỗi triple làm nhãn. Các split sau tiền xử lý gồm 35.426 mẫu train, 1.667 validation và 1.779 test. Mã làm sạch và chuyển đổi nằm trong [prepare_sft.py](../../data/prepare_sft.py) và [cleaning.py](../../data/cleaning.py).
 
-| Văn bản đầu vào | Đầu ra mong muốn |
+## IV. Methodology
+
+### 4.1. Mô hình pretrained được chọn
+
+Thí nghiệm dùng `Qwen/Qwen3.5-2B`, một mô hình instruction-tuned có khả năng sinh văn bản theo điều kiện. Model có khoảng 2 tỷ tham số, 24 decoder layer, hidden dimension 2.048 và FFN intermediate dimension 6.144. Cấu trúc decoder lai gồm sáu nhóm, mỗi nhóm có ba layer Gated DeltaNet (linear attention) rồi một layer Gated Attention (full attention). Pipeline này chỉ dùng text backbone; dữ liệu WebNLG không có ảnh hoặc video.
+
+Qwen3.5-2B được chọn để khảo sát chất lượng Text-to-Triples trong giới hạn GPU của Kaggle. LoRA giúp cập nhật một phần nhỏ tham số thay vì fine-tune toàn bộ mô hình. Đây là lựa chọn theo giới hạn tài nguyên và mục tiêu thực nghiệm, không hàm ý model này chắc chắn tốt hơn mọi baseline. Thông tin kiến trúc lấy từ [model card Qwen3.5-2B](https://huggingface.co/Qwen/Qwen3.5-2B) và [tài liệu Qwen3.5 của Transformers](https://huggingface.co/docs/transformers/main/model_doc/qwen3_5).
+
+Luồng xử lý của nhánh pretrained:
+
+```mermaid
+flowchart LR
+    A[Text nguồn] --> B[System prompt + chat template]
+    B --> C[Tokenizer và token embedding]
+    C --> D[Decoder Qwen3.5: 3 DeltaNet + 1 full attention, lặp 6 nhóm]
+    D --> E[LM head và xác suất token tiếp theo]
+    E --> F[Sinh autoregressive các triple]
+```
+
+Ở layer full attention, phép attention nhân quả có dạng:
+
+$$
+\operatorname{Attention}(Q,K,V)=\operatorname{softmax}\!\left(\frac{QK^T}{\sqrt{d_k}}+M\right)V,
+$$
+
+trong đó $M$ chặn các vị trí tương lai. Các layer Gated DeltaNet duy trì trạng thái tuyến tính theo chuỗi thay vì tính attention đầy đủ trên mọi cặp token. Mô hình pretrained được dùng như kiến trúc có sẵn; nhóm không tự cài đặt lại các layer này.
+
+### 4.2. Supervised fine-tuning bằng LoRA
+
+System prompt yêu cầu trích xuất triple, giữ định dạng `subject | relation | object`, phân tách bằng dấu chấm phẩy và không thêm fact ngoài văn bản. Prompt khi train và inference dùng chung nội dung trong [prompt.py](prompt.py) cùng chat template của tokenizer.
+
+SFT tối thiểu hóa cross-entropy trên token phản hồi của assistant. Các token thuộc system và user được gán nhãn `-100`, nên không đóng góp vào loss:
+
+$$
+\mathcal{L}_{\mathrm{SFT}}=-\frac{1}{N}\sum_{t\in\text{assistant}}\log p_\theta(y_t\mid x,y_{<t}).
+$$
+
+Với trọng số gốc $W_0$, LoRA thêm cập nhật hạng thấp:
+
+$$
+W=W_0+\frac{\alpha}{r}BA,
+$$
+
+trong đó $r$ là rank và $\alpha$ là hệ số scale. Cấu hình dùng `r=8`, `alpha=16`, dropout `0.1`, không train bias. Adapter chỉ gắn vào các projection trong language model: `q_proj`, `k_proj`, `v_proj`, `o_proj`, `in_proj_qkv`, `in_proj_z`, `out_proj`; vision tower không được fine-tune.
+
+### 4.3. Cải tiến suy luận: self-consistency
+
+Greedy decoding chỉ sinh một chuỗi cho mỗi input. Self-consistency lấy nhiều lần sinh sampling để tạo candidate; sau đó chuẩn hóa thành tập triple và giữ triple xuất hiện ở ít nhất $k$ candidate. Trong lần chạy được báo cáo, cấu hình là 5 candidate mỗi input, temperature `0.7`, top-p `0.9`, và `k=3`:
+
+$$
+\hat{T}(x)=\{t:\operatorname{count}(t, C_1,\ldots,C_5)\geq 3\}.
+$$
+
+Cách này không cập nhật trọng số model. Lý do thử nghiệm là các triple bịa hoặc không ổn định thường xuất hiện rời rạc, còn triple đúng có thể được nhiều lần sinh độc lập nhắc lại. Đổi lại, voting có thể loại cả triple đúng nếu chúng không xuất hiện đủ số lần, làm giảm recall. Ngưỡng `k` được chọn trên validation rồi cố định trước khi chạy test.
+
+## V. Experiments & Results
+
+### 5.1. Thiết lập thực nghiệm
+
+| Thành phần | Thiết lập |
 |---|---|
-| `The leader of Aarhus is Jacob Bundsgaard.` | `Aarhus \| leader \| Jacob_Bundsgaard` |
-
-Đây là bài toán sinh chuỗi có điều kiện: mô hình nhận văn bản nguồn cùng chỉ dẫn định dạng, sau đó lần lượt dự đoán các token của chuỗi bộ ba. Mục tiêu đầu ra cần bảo toàn nội dung quan hệ trong câu, tuân theo định dạng đã quy ước và không tự thêm thông tin không được câu hỗ trợ.
-
-### Dữ liệu
-
-Repo sử dụng WebNLG. Dữ liệu thô lưu các bộ ba trong trường `input` và câu diễn đạt trong trường `target`. Hàm `prepare_webnlg_example()` đảo chiều dữ liệu cho Text2KG: câu được làm sạch trở thành đầu vào, còn danh sách bộ ba được làm sạch và nối bằng ` ; ` thành nhãn. Các split được đọc từ `data/raw/{train,validation,test}.jsonl` và bản chuẩn bị được lưu trong `data/processed/`.
-
-Mỗi ví dụ sau tiền xử lý có hai trường:
-
-| Trường | Nội dung |
-|---|---|
-| `input` | Câu văn dùng làm đầu vào mô hình. |
-| `target` | Chuỗi bộ ba tham chiếu theo định dạng quy ước. |
-
-Xem [prepare_sft.py](../../data/prepare_sft.py) và [cleaning.py](../../data/cleaning.py) để biết chi tiết tiền xử lý.
-
-## 2. Mô hình
-
-### Mô hình nền
-
-Mô hình nền mặc định là `Qwen/Qwen3.5-2B`. Đây là mô hình conditional-generation đa phương thức; pipeline chỉ dùng văn bản WebNLG. Loader chọn `AutoModelForMultimodalLM` cho Qwen3.5, còn các model causal-LM trước đó tiếp tục dùng `AutoModelForCausalLM`. Nếu tokenizer chưa có padding token, mã dùng EOS làm padding token.
-
-Qwen3.5 dùng kiến trúc lai với các block full-attention xen kẽ linear-attention. Vì vậy LoRA nhắm cả projection attention thông thường (`q_proj`, `k_proj`, `v_proj`, `o_proj`) và projection linear-attention (`in_proj_qkv`, `in_proj_z`, `out_proj`). Mã chỉ chọn các module trong language model để tránh gắn LoRA vào vision tower. Xem [model card](https://huggingface.co/Qwen/Qwen3.5-2B) và [config.json](https://huggingface.co/Qwen/Qwen3.5-2B/raw/main/config.json) để biết chi tiết kiến trúc.
-
-Transformers main được dùng cho bước SFT/DPO thông qua Trainer và PEFT. Khi train, cấu hình tắt Hub kernels tùy chọn (`use_kernels: false`) để tránh lỗi Triton/FLA trên Kaggle; Qwen3.5 dùng đường tính PyTorch fallback. Phần sinh dự đoán/candidates chỉ chạy bằng vLLM; `predict.py` không gọi Transformers hoặc PyTorch `model.generate`. Cài dependency huấn luyện bằng `pip install -r requirements-qwen35.txt`, rồi cài vLLM nightly bằng `pip install -r requirements-qwen35-vllm.txt`. Model card Qwen3.5 yêu cầu vLLM từ nhánh mới và khuyến nghị chế độ text-only. Hướng dẫn cài đặt chính thức: [Qwen3.5 vLLM recipe](https://docs.vllm.ai/projects/recipes/en/latest/Qwen/Qwen3.5.html).
-
-Mỗi lượt suy luận đóng gói nội dung thành ba phần theo chat template của tokenizer:
-
-1. **System:** hướng dẫn trích xuất triple theo dạng `subject | relation | object`, nối bằng dấu chấm phẩy và không bịa thông tin.
-2. **User:** câu văn nguồn.
-3. **Assistant:** chuỗi triple được sinh ra.
-
-System prompt được định nghĩa trong [prompt.py](prompt.py). Khi SFT, loss chỉ áp dụng lên phần phản hồi assistant; token của system và user được gán nhãn `-100` để không đóng góp vào loss.
-
-### SFT với LoRA
-
-SFT tinh chỉnh mô hình nền trên các cặp `(câu văn, chuỗi triple tham chiếu)`. LoRA thêm các ma trận hạng thấp vào các projection language-model được chỉ định, trong khi phần lớn trọng số gốc của mô hình được giữ cố định. Cấu hình hiện tại dùng `r=8`, `alpha=16`, dropout `0.1` và không huấn luyện bias.
-
-Thiết lập SFT mặc định trong [fine_tuning.yaml](../../../configs/fine_tuning.yaml):
-
-| Tham số | Giá trị |
-|---|---:|
+| Dataset | WebNLG; train 35.426, validation 1.667, test 1.779 |
+| Base model | `Qwen/Qwen3.5-2B` |
+| Fine-tuning | SFT với PEFT LoRA |
 | Epoch | 2 |
-| Learning rate | 0.0001 |
-| Batch size mỗi thiết bị | 2 |
-| Gradient accumulation | 4 bước |
-| Độ dài tối đa | 384 token |
-| Precision | FP16 |
-| Gradient checkpointing | Bật |
+| Learning rate | `1e-4` |
+| Batch mỗi thiết bị | 2 |
+| Gradient accumulation | 4 |
+| Parallel factor | 2; effective global batch = 16 |
+| Max sequence length | 384 token |
+| Precision / memory | FP16, gradient checkpointing |
 | Seed | 42 |
+| SFT optimizer steps | 4.430 |
+| Inference baseline | vLLM greedy, temperature 0, tối đa 256 token |
+| Self-consistency | 5 candidate, temperature 0.7, top-p 0.9, vote threshold `k=3` |
 
-`max_length=384` áp dụng trên toàn chuỗi chat đã token hóa. Nếu prompt đã chiếm hết giới hạn thì pipeline báo lỗi; nếu phần hoàn chỉnh dài hơn giới hạn, phần cuối bị cắt. Pipeline ghi số mẫu bị cắt sau khi token hóa. Đo lại độ dài với tokenizer Qwen3.5 trước khi train; kết quả đo bằng tokenizer Qwen2.5 không áp dụng cho tokenizer mới.
+Cấu hình SFT nằm trong [fine_tuning.yaml](../../../configs/fine_tuning.yaml). Qwen3.5 cần phiên bản Transformers mới; sinh dự đoán dùng vLLM. Quy trình chạy nằm trong `scripts/prepare_data_sft.py`, `scripts/run_train_sft.py`, `scripts/run_predict.py` và `scripts/run_evaluate.py`. Log và prediction được lưu dưới `outputs/`.
 
-### DPO trên adapter SFT
+### 5.2. Loss trong quá trình SFT
 
-DPO tiếp tục tinh chỉnh adapter SFT bằng các cặp phản hồi được ưu tiên. Với cùng một prompt, `chosen` là phản hồi tốt hơn và `rejected` là phản hồi kém hơn. DPO cập nhật chính sách để tăng tương đối xác suất phản hồi được chọn so với phản hồi bị từ chối, có hệ số điều chỉnh `beta`. Cấu hình mới ghép loss sigmoid với loss SFT trên `chosen` để neo đầu ra vào đáp án tốt.
+Training log ghi train loss mỗi 10 bước và validation loss sau mỗi epoch. Validation loss giảm từ `0.06275` ở epoch 1 xuống `0.04740` ở epoch 2. Train loss tổng hợp của Trainer là `0.07653`; thời gian train ghi trong log là khoảng 10.539 giây. Đường train dao động theo từng log batch, vì vậy nên đọc xu hướng tổng thể cùng validation loss.
 
-Cặp preference được xây dựng từ các ứng viên sinh bởi SFT. Mỗi ứng viên được chấm bằng F1 bộ ba so với nhãn tham chiếu. Nếu có ứng viên F1 bằng 1, ứng viên đầu tiên đạt điểm đó được chọn; nếu không, nhãn chuẩn được dùng làm `chosen`. Ứng viên có F1 thấp nhất được dùng làm `rejected`. Chỉ giữ cặp có chênh lệch F1 ít nhất `min_f1_gap=0.2`; cặp không hợp lệ hoặc không đạt ngưỡng bị loại. Dữ liệu cặp Qwen3.5 được ghi tại `data/dpo_dataset_qwen35/pairs/`.
+![Train loss và validation loss của Qwen3.5-2B LoRA SFT](figures/sft_loss_curve.svg)
 
-DPO nạp lại mô hình nền cùng adapter SFT đã lưu, rồi tiếp tục huấn luyện adapter đó. Cấu hình hiện tại ở [dpo.yaml](../../../configs/dpo.yaml):
+Nguồn hình: [training_log.jsonl](../../../outputs/Qwen3.5-2B-text2kg-lora/logs_sft/training_log.jsonl). Hình được dựng từ log của lần train có 4.430 bước.
 
-| Tham số | Giá trị |
-|---|---:|
-| Beta | 0.1 |
-| Loss | Sigmoid + SFT (`chosen` weight 0.2) |
-| Epoch | 1 |
-| Learning rate | 0.000005 |
-| Batch size mỗi thiết bị | 2 |
-| Gradient accumulation | 4 bước |
-| Độ dài tối đa | 1024 token |
-| Precision | FP16 |
-| Gradient clipping | 0.5 |
-| Seed | 42 |
+### 5.3. Kết quả định lượng trên test
 
-## 3. Phương pháp và quy trình thực nghiệm
+Bảng so sánh greedy và self-consistency dùng cùng 1.779 mẫu test. Strict metrics là exact-match cả subject, relation và object; normalized metrics chỉ dùng để tham khảo ảnh hưởng của khác biệt cách viết.
 
-Quy trình gồm các bước sau:
+| Phương pháp | TP / số triple dự đoán | Strict Precision | Strict Recall | Strict Micro F1 | Normalized Precision | Normalized Recall | Normalized Micro F1 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Qwen3.5-2B SFT + greedy | 2.788 / 5.997 | 0.4649 | 0.4944 | 0.4792 | 0.4856 | 0.5162 | 0.5004 |
+| Qwen3.5-2B SFT + self-consistency (`k=3`) | 2.598 / 3.997 | **0.6500** | 0.4607 | **0.5392** | **0.6710** | 0.4756 | **0.5567** |
 
-1. **Chuẩn bị dữ liệu SFT:** làm sạch câu và triple cho train, validation, test; lưu các split vào `data/processed/`.
-2. **Huấn luyện SFT:** gắn LoRA vào Qwen, huấn luyện trên train và đánh giá loss trên validation sau mỗi epoch. Adapter cuối được lưu tại `outputs/Qwen3.5-2B-text2kg-lora/final_adapter_sft/`; checkpoint, tokenizer và log được lưu trong cùng cây thư mục đầu ra.
-3. **Sinh ứng viên:** dùng adapter SFT với vLLM để sinh dự đoán. Sinh đánh giá thông thường dùng greedy decoding (`temperature=0`, tối đa 256 token). Sinh ứng viên DPO lấy 3 đầu ra mỗi prompt, dùng temperature `0.8` và `top_p=0.9` theo cấu hình.
-4. **Tạo preference pairs:** so sánh các ứng viên với triple tham chiếu bằng F1, chọn `chosen`/`rejected` theo quy tắc ở trên và chia dữ liệu cặp cho huấn luyện cùng validation.
-5. **Huấn luyện DPO:** khởi tạo từ adapter SFT và tối ưu trên các cặp train; đánh giá theo các cặp validation. Adapter sau DPO được lưu tại `outputs/Qwen3.5-2B-text2kg-lora/final_adapter_dpo/`.
-6. **Đánh giá đầu ra:** sinh dự đoán trên test bằng từng adapter, phân tích chuỗi thành tập triple và tính các chỉ số.
+Self-consistency tăng strict precision **18,51 điểm phần trăm** và strict F1 **6,00 điểm phần trăm** so với greedy; strict recall giảm **3,37 điểm phần trăm**. Relative strict F1 tăng khoảng 12,5%. Voting giảm số triple dự đoán 2.000; trong số đó có cả false positive lẫn 190 true positive. Kết quả cho thấy phương pháp cải thiện precision và F1 đáng kể trong lần chạy này, với đánh đổi recall vừa phải.
 
-Các script tại thư mục gốc cung cấp thứ tự chạy (giữ lại process train riêng; trước bước dự đoán, bảo đảm không còn model cũ chiếm GPU):
+| Chỉ số phụ | Greedy | Self-consistency `k=3` |
+|---|---:|---:|
+| Segment lỗi theo literal semicolon split | 14 | 0 |
+| Normalized F1 | 0.5004 | 0.5567 |
 
-```bash
-python scripts/download_assets.py
-python scripts/prepare_data_sft.py
-python scripts/run_train_sft.py
-python scripts/run_predict.py
-python scripts/prepare_data_dpo.py
-python scripts/run_train_dpo.py
-python scripts/run_predict_dpo.py
-```
+Số segment lỗi là kiểm tra format bổ sung của evaluator, không chứng minh mọi đầu ra đều hợp lệ theo ngữ nghĩa. Self-consistency cần sinh 5 candidate mỗi input nên tốn compute hơn greedy.
 
-`run_evaluate.py --stage sft` và `run_evaluate.py --stage dpo` tính metrics từ các tệp dự đoán tương ứng. Với Qwen3.5, cài dependency theo [requirements-qwen35.txt](../../../requirements-qwen35.txt); mô hình và các bước train hiện cần CUDA theo cấu hình mặc định.
+### 5.4. Đánh giá định tính
 
-### Chỉ số đánh giá
+Các ví dụ dưới đây lấy từ prediction thực tế của SFT trên test. Chúng cho thấy cả trường hợp chính xác, sai relation và khó khăn khi cần nhiều triple.
 
-Đầu ra được parse thành tập bộ ba, tách theo dấu `;` và dấu `|`. Một bộ ba được xem là đúng khi cả subject, relation và object cùng khớp sau khi bỏ khoảng trắng ở hai đầu trường; phép so khớp phân biệt chữ hoa chữ thường. Các bộ ba trùng lặp trong cùng một dự đoán được gộp do biểu diễn bằng tập hợp.
+| Input | Gold | SFT prediction | Nhận xét |
+|---|---|---|---|
+| `Nie Haisheng, born on October 13, 1964, worked as a fighter pilot.` | `Nie_Haisheng | birthDate | 1964-10-13 ; Nie_Haisheng | occupation | Fighter_pilot` | `Nie_Haisheng | birthDate | 1964-10-13 ; Nie_Haisheng | occupation | Fighter_pilot` | Trích xuất chính xác cả hai triple. |
+| `MotorSport Vision is located in the city of Fawkham.` | `MotorSport_Vision | city | Fawkham` | `MotorSport_Vision | location | Fawkham` | Subject và object đúng nhưng relation sai; strict evaluator tính là mismatch. |
+| `Ciudad Ayala is a city with population density and population of 1604 and 1777539 respectively, where the leader is called the City Manager. The government type in the city of Ciudad Ayala is council-manager.` | `Ciudad_Ayala | populationMetro | 1777539 ; Ciudad_Ayala | leaderTitle | "City Manager" ; Ciudad_Ayala | type | City ; Ciudad_Ayala | populationDensity | 1604.0 ; Ciudad_Ayala | governmentType | Council-manager_government` | `Ciudad_Ayala | populationDensity | 1604.0 (inhabitants per square kilometre) ; Ciudad_Ayala | leaderTitle | "City Manager" ; Ciudad_Ayala | populationTotal | 1777539 ; Ciudad_Ayala | governmentType | "Council–manager"` | Bỏ triple `type`, nhầm relation population và thêm diễn giải vào object. |
 
-Với tổng số triple đúng `TP`, triple dự đoán `P` và triple tham chiếu `R`:
+### 5.5. Cách tính chỉ số
 
-```text
-Precision = TP / P
-Recall    = TP / R
-F1        = 2 × Precision × Recall / (Precision + Recall)
-```
+Mỗi đầu ra được parse thành tập triple; một triple đúng khi cả ba trường subject, relation và object khớp. `micro_precision = TP / số triple dự đoán`, `micro_recall = TP / số triple tham chiếu`, và `micro_f1` là trung bình điều hòa của precision và recall. Strict score phân biệt hoa thường và giữ nguyên underscore. Normalized score chuẩn hóa Unicode, chữ hoa/thường, underscore, khoảng trắng và dấu nháy ở hai đầu trường; đây là chỉ số phụ, không thay cho strict F1. Parser và evaluator nằm trong [evaluate.py](evaluate.py).
 
-Khi mẫu số bằng 0, chỉ số tương ứng được tính là 0. `micro_*` là kết quả strict, phân biệt hoa thường và giữ nguyên underscore/nháy. Báo cáo thêm `normalized_micro_*` như một kiểm tra phụ sau khi chuẩn hóa Unicode, chữ hoa/thường, underscore và dấu nháy ở hai đầu trường; không dùng chỉ số phụ này thay strict score. Metrics cũng ghi số đoạn lỗi định dạng khi tách literal theo dấu chấm phẩy. Chi tiết parser và công thức nằm trong [evaluate.py](evaluate.py).
+## VI. Discussion & Error Analysis
 
-## 4. Kết quả thực nghiệm
+### 6.1. Mức độ phức tạp theo số triple
 
-## 5. Dàn ý báo cáo: Pretrained SFT và cải tiến DPO
+Phân tích 1.779 mẫu test cho thấy exact match giảm khi số triple tham chiếu tăng, dù micro F1 theo triple không giảm tương ứng:
 
-Phần báo cáo này chỉ trình bày pipeline pretrained: SFT trên mô hình ngôn ngữ đã tiền huấn luyện và bước cải tiến bằng DPO. Không đưa phần cài đặt Transformer base vào phạm vi này. Chỉ điền số liệu từ lần chạy thực tế; phân biệt kết quả Qwen2.5 lịch sử ở trên với kết quả Qwen3.5 mới.
+| Số triple gold | n | Precision | Recall | F1 | Exact match | Input nhiều câu |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 | 369 | 0.395 | 0.444 | 0.418 | 43,9% | ~2% |
+| 2–3 | 699 | 0.480 | 0.516 | 0.497 | 33,9% | ~18% |
+| 4 trở lên | 711 | 0.498 | 0.523 | 0.510 | 17,7% | ~77% |
 
-### I. Abstract
+Model thường tìm được một phần quan hệ trong ví dụ phức tạp, nhưng xác suất khớp toàn bộ triple cùng lúc thấp hơn. Nhóm nhiều triple cũng chứa nhiều input nhiều câu hơn; số triple và độ phức tạp input thay đổi đồng thời nên không thể quy toàn bộ chênh lệch cho riêng một yếu tố.
 
-Tóm tắt bài toán Text-to-Triples, mô hình pretrained được chọn, cách tinh chỉnh SFT/LoRA, cải tiến DPO và kết quả chính. Nêu rõ tập đánh giá, chỉ số strict/normalized Micro F1 và mức thay đổi của DPO so với SFT khi đã có kết quả chạy mới.
+### 6.2. Thiếu triple, hallucination và sai relation
 
-### II. Introduction
+Trong phân tích lỗi SFT, 1.690/5.639 triple tham chiếu (30,0%) không được ghép với triple dự đoán theo alignment đang dùng. Phân tích heuristic đánh dấu 499 triple hallucination, tương đương 8,3% số triple dự đoán, và 312/1.779 mẫu có ít nhất một trường hợp. Đây là ước lượng: so khớp thực thể theo token có thể nhầm khác biệt cách viết với thực thể bịa. Các relation thường gặp trong nhóm bị đánh dấu gồm `birthPlace`, `birthDate`, `nationality`, `deathPlace`, `deathDate` và `leader`; model đôi khi bổ sung kiến thức nền không được câu nêu.
 
-- Bối cảnh xây dựng knowledge graph từ văn bản và mục tiêu chuyển câu thành các bộ ba subject–relation–object.
-- Khó khăn của bài toán: nhận diện thực thể, chọn quan hệ, xử lý nhiều bộ ba, định dạng đầu ra và hạn chế hallucination.
-- Lý do khảo sát mô hình pretrained và tối ưu preference sau SFT.
+Phân tích relation ghi nhận 517 trường hợp dùng nhầm relation gần nghĩa hoặc liên quan. Một số cặp thường gặp là `citizenship` / `nationality`, `staff` / `academicStaffSize`, `musicComposer` / `composer`, `populationMetro` / `populationTotal`, `campus` / `city`, `runtime` / `runningTime`, và `writer` / `author`. Có cặp gần đồng nghĩa trong một số ngữ cảnh, nhưng evaluator strict vẫn tính là sai nếu nhãn khác nhau.
 
-### III. Related Work
+### 6.3. Tác động và giới hạn của self-consistency
 
-Tóm lược các hướng pretrained language model cho information extraction và knowledge graph construction; supervised fine-tuning bằng LoRA/PEFT; preference optimization, tập trung vào DPO. Chỉ giữ các công trình liên quan trực tiếp đến nhánh pretrained và cải tiến DPO.
+Voting loại nhiều triple không ổn định nên precision tăng mạnh; đổi lại, triple đúng nhưng ít được sampling lặp lại cũng bị loại, làm recall giảm. Kết quả `k=3` trên test chỉ là đánh giá độc lập nếu ngưỡng đã được chọn bằng validation và giữ cố định. Dùng test để thử nhiều ngưỡng rồi báo ngưỡng tốt nhất sẽ làm số test lạc quan.
 
-### IV. Methodology
+Các giới hạn còn lại gồm: dữ liệu WebNLG có phân phối quan hệ và cách diễn đạt riêng; strict exact-match phạt khác biệt trình bày như tên quan hệ hoặc chuẩn hóa entity; một lần chạy chưa đủ để ước lượng độ biến động theo seed. GRPO là hướng thử nghiệm riêng, nhưng chưa có kết quả train/evaluate hoàn tất trong các số liệu được báo cáo ở đây, nên không đưa vào bảng so sánh.
 
-#### 4.1. Pretrained model và SFT
+## Tài liệu tham khảo
 
-##### Lý do lựa chọn model
-
-Trong thí nghiệm này, Qwen3.5-2B được chọn để khảo sát liệu một model pretrained mới hơn và có quy mô lớn hơn baseline Qwen2.5-1.5B có cải thiện chất lượng Text-to-Triples hay không. LoRA được dùng để tinh chỉnh số lượng tham số nhỏ hơn so với full fine-tuning, phù hợp với giới hạn tài nguyên GPU của Kaggle. Đây là giả thuyết thực nghiệm, không mặc định Qwen3.5 sẽ tốt hơn; cần so sánh hai model trên cùng split, metric, prompt và cấu hình đánh giá trước khi kết luận. Báo cáo cần ghi rõ phiên bản model thực sự chạy và lý do chọn dựa trên mục tiêu, năng lực GPU, khả năng tương thích thư viện và kết quả đo được.
-
-Mô tả kiến trúc liên quan đến xử lý văn bản và cách chuyển bài toán thành sinh chuỗi có điều kiện. Trình bày system prompt, chat template, cách mask loss để chỉ học phần phản hồi, cấu hình LoRA và các module được tinh chỉnh.
-
-#### 4.2. Cải tiến bằng DPO
-
-Mô tả cách khởi tạo từ adapter SFT, objective DPO và vai trò của `beta`/loss SFT phụ trợ. Giải thích cách tạo `chosen`/`rejected`, cách chấm triple F1, ngưỡng chênh lệch và cách lọc cặp. Nếu báo cáo hard negative, nêu riêng quy tắc chọn candidate gần chosen; phân biệt rõ phần đã triển khai với phần mới đề xuất hoặc đang thử nghiệm. Báo cáo tỷ lệ chosen từ output model so với gold, phân bố F1 chosen/rejected, tỷ lệ rejected F1=0 và số cặp bị loại.
-
-### V. Experiments & Results
-
-#### 5.1. Thiết lập thực nghiệm
-
-Nêu WebNLG và cách chia train/validation/test; tiền xử lý; model/tokenizer revision; GPU và số GPU; phiên bản thư viện; seed; độ dài chuỗi; LoRA; batch hiệu dụng; learning rate; epoch; gradient accumulation; cấu hình sinh candidates; cấu hình DPO. Ghi nhận mọi khác biệt giữa các lần chạy để đảm bảo so sánh công bằng.
-
-#### 5.2. Kết quả định lượng
-
-So sánh SFT và DPO trên cùng test split, cùng prompt, tokenizer, parser và decoding settings. Nếu thử nhiều model pretrained hoặc nhiều cách tạo pair, thêm các hàng tương ứng.
-
-| Model / phương pháp | Strict Precision | Strict Recall | Strict Micro F1 | Normalized Micro F1 |
-|---|---:|---:|---:|---:|
-| Pretrained + SFT | — | — | — | — |
-| Pretrained + SFT + DPO | — | — | — | — |
-
-Vẽ biểu đồ train/eval loss từ log SFT và loss/reward/accuracy của DPO theo bước. Không điền số ước lượng vào bảng; ghi rõ checkpoint được chọn và tiêu chí chọn.
-
-#### 5.3. Đánh giá định tính
-
-Đưa một số ví dụ test gồm câu đầu vào, triple tham chiếu, đầu ra SFT và đầu ra DPO. Chọn ví dụ thể hiện cả trường hợp DPO cải thiện, không đổi và làm kết quả xấu đi; giải thích ngắn gọn từng trường hợp.
-
-### VI. Discussion & Error Analysis
-
-Phân tích các lỗi theo nhóm: thiếu/thừa triple, sai subject/object, sai relation, hallucination, nhiều triple hoặc relation chồng lấn, parse/format lỗi, khác biệt biểu diễn gây strict mismatch. So sánh các lỗi này giữa SFT và DPO; xem xét ảnh hưởng của chất lượng chosen/rejected, đặc biệt các cặp rejected F1=0 và hard negative. Thảo luận giới hạn của mô hình pretrained, dữ liệu WebNLG, metric exact-match và việc suy rộng kết quả.
+- [Qwen3.5-2B model card](https://huggingface.co/Qwen/Qwen3.5-2B)
+- [Qwen3.5 architecture documentation](https://huggingface.co/docs/transformers/main/model_doc/qwen3_5)
+- [LoRA: Low-Rank Adaptation of Large Language Models](https://arxiv.org/abs/2106.09685)
+- [Attention Is All You Need](https://arxiv.org/abs/1706.03762)
