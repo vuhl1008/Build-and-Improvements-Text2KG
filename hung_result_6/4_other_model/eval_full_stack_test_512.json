@@ -1,0 +1,119 @@
+{
+  "device": "cuda",
+  "use_rope": true,
+  "use_copy": true,
+  "results": {
+    "greedy_cached": {
+      "quality": {
+        "overall": {
+          "count": 1779,
+          "micro_precision": 0.29330080690561083,
+          "micro_recall": 0.2771768043979429,
+          "micro_f1": 0.2850109409190373,
+          "macro_f1": 0.23004236410644552,
+          "exact_set_accuracy": 0.07700955593029792,
+          "unparseable_rate": 0.10961214165261383
+        },
+        "by_triple_count": {
+          "1": {
+            "count": 369,
+            "micro_precision": 0.0267639902676399,
+            "micro_recall": 0.02981029810298103,
+            "micro_f1": 0.028205128205128206,
+            "macro_f1": 0.02981029810298103,
+            "exact_set_accuracy": 0.02981029810298103,
+            "unparseable_rate": 0.05420054200542006
+          },
+          "2": {
+            "count": 349,
+            "micro_precision": 0.2386206896551724,
+            "micro_recall": 0.24785100286532952,
+            "micro_f1": 0.2431482782853127,
+            "macro_f1": 0.246145449583845,
+            "exact_set_accuracy": 0.15759312320916904,
+            "unparseable_rate": 0.07449856733524356
+          },
+          ">=3": {
+            "count": 1061,
+            "micro_precision": 0.328881469115192,
+            "micro_recall": 0.3016185476815398,
+            "micro_f1": 0.3146605818596691,
+            "macro_f1": 0.2943832269939723,
+            "exact_set_accuracy": 0.06691800188501414,
+            "unparseable_rate": 0.14043355325164938
+          }
+        }
+      },
+      "efficiency": {
+        "num_samples": 1779,
+        "total_time_s": 1214.8903126190153,
+        "latency_ms_per_sample": 682.9063027650452,
+        "tokens_per_second": 77.21355502273825,
+        "speedup_vs_first_mode": 1.0,
+        "total_tokens": 93806,
+        "total_target_passes": 95585,
+        "mean_tokens_per_pass": 0.9813882931422294,
+        "draft_tokens_proposed": 0,
+        "draft_tokens_accepted": 0,
+        "acceptance_rate": 0.0,
+        "exact_token_match_vs_first_mode": 1.0
+      }
+    },
+    "pld_v2": {
+      "quality": {
+        "overall": {
+          "count": 1779,
+          "micro_precision": 0.29330080690561083,
+          "micro_recall": 0.2771768043979429,
+          "micro_f1": 0.2850109409190373,
+          "macro_f1": 0.23004236410644552,
+          "exact_set_accuracy": 0.07700955593029792,
+          "unparseable_rate": 0.10961214165261383
+        },
+        "by_triple_count": {
+          "1": {
+            "count": 369,
+            "micro_precision": 0.0267639902676399,
+            "micro_recall": 0.02981029810298103,
+            "micro_f1": 0.028205128205128206,
+            "macro_f1": 0.02981029810298103,
+            "exact_set_accuracy": 0.02981029810298103,
+            "unparseable_rate": 0.05420054200542006
+          },
+          "2": {
+            "count": 349,
+            "micro_precision": 0.2386206896551724,
+            "micro_recall": 0.24785100286532952,
+            "micro_f1": 0.2431482782853127,
+            "macro_f1": 0.246145449583845,
+            "exact_set_accuracy": 0.15759312320916904,
+            "unparseable_rate": 0.07449856733524356
+          },
+          ">=3": {
+            "count": 1061,
+            "micro_precision": 0.328881469115192,
+            "micro_recall": 0.3016185476815398,
+            "micro_f1": 0.3146605818596691,
+            "macro_f1": 0.2943832269939723,
+            "exact_set_accuracy": 0.06691800188501414,
+            "unparseable_rate": 0.14043355325164938
+          }
+        }
+      },
+      "efficiency": {
+        "num_samples": 1779,
+        "total_time_s": 629.6752360799956,
+        "latency_ms_per_sample": 353.94898037099244,
+        "tokens_per_second": 148.9752091633514,
+        "speedup_vs_first_mode": 1.9293919198446492,
+        "total_tokens": 93806,
+        "total_target_passes": 44361,
+        "mean_tokens_per_pass": 2.114605171208945,
+        "draft_tokens_proposed": 155901,
+        "draft_tokens_accepted": 51224,
+        "acceptance_rate": 0.3285674883419606,
+        "exact_token_match_vs_first_mode": 1.0
+      }
+    }
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "device": "cuda",
+  "use_rope": true,
+  "use_copy": true,
+  "results": {
+    "greedy_cached": {
+      "quality": {
+        "overall": {
+          "count": 1667,
+          "micro_precision": 0.8777660695468915,
+          "micro_recall": 0.8603594298698616,
+          "micro_f1": 0.8689755894012102,
+          "macro_f1": 0.8554031984145949,
+          "exact_set_accuracy": 0.6052789442111578,
+          "unparseable_rate": 0.001799640071985603
+        },
+        "by_triple_count": {
+          "1": {
+            "count": 403,
+            "micro_precision": 0.7870813397129187,
+            "micro_recall": 0.8163771712158809,
+            "micro_f1": 0.8014616321559075,
+            "macro_f1": 0.8114143920595533,
+            "exact_set_accuracy": 0.8014888337468983,
+            "unparseable_rate": 0.0
+          },
+          "2": {
+            "count": 313,
+            "micro_precision": 0.8537735849056604,
+            "micro_recall": 0.8674121405750799,
+            "micro_f1": 0.8605388272583202,
+            "macro_f1": 0.8597444089456872,
+            "exact_set_accuracy": 0.7028753993610224,
+            "unparseable_rate": 0.0
+          },
+          ">=3": {
+            "count": 951,
+            "micro_precision": 0.8921701435925223,
+            "micro_recall": 0.8638509968520461,
+            "micro_f1": 0.8777822204451553,
+            "macro_f1": 0.8726152805017143,
+            "exact_set_accuracy": 0.4900105152471083,
+            "unparseable_rate": 0.0031545741324921135
+          }
+        }
+      },
+      "efficiency": {
+        "num_samples": 1667,
+        "total_time_s": 902.6394604039953,
+        "latency_ms_per_sample": 541.4753811661639,
+        "tokens_per_second": 75.12744897021106,
+        "speedup_vs_first_mode": 1.0,
+        "total_tokens": 67813,
+        "total_target_passes": 69479,
+        "mean_tokens_per_pass": 0.9760215316858332,
+        "draft_tokens_proposed": 0,
+        "draft_tokens_accepted": 0,
+        "acceptance_rate": 0.0,
+        "exact_token_match_vs_first_mode": 1.0
+      }
+    }
+  }
+}
