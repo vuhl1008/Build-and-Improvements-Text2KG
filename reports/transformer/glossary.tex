@@ -1,0 +1,60 @@
+% Một bảng liên tục ngay sau Abstract và Keywords, trước hai cột nội dung.
+\begingroup
+\makeatletter
+\def\@captype{table}
+\makeatother
+\centering
+\caption{Thuật ngữ và từ viết tắt}
+\label{tab:terms}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.01}
+\begin{tabularx}{\linewidth}{@{}l l >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Ký hiệu} & \textbf{Thuật ngữ tiếng Anh} & \textbf{Ý nghĩa trong bài}\\
+\midrule
+KG & Knowledge Graph & Biểu diễn thực thể bằng nút và quan hệ bằng cạnh có hướng.\\
+Text2KG & Text-to-Knowledge Graph & Xây dựng KG từ văn bản bằng cách trích xuất các bộ ba.\\
+S, P, O & Subject, Predicate, Object & Ba trường của một bộ ba (triple), chẳng hạn \code{Detroit | areaTotal | 370.03}.\\
+BPE & Byte Pair Encoding & Ghép các cặp ký hiệu thường đi liền nhau để tạo token.\\
+BOS / EOS & Beginning / End of Sequence & Đánh dấu điểm bắt đầu và kết thúc chuỗi.\\
+PAD / UNK & Padding / Unknown Token & PAD dùng để đệm chuỗi. UNK dành cho ký hiệu ngoài từ vựng.\\
+\midrule
+$E$ & Token Embedding & Vector biểu diễn một token, tra theo ID trong ma trận $E$.\\
+PE & Positional Embedding & Biểu diễn vị trí của token. Base dùng các hàm sin và cos cố định.\\
+RoPE & Rotary Position Embedding & Mã hóa vị trí bằng cách xoay từng cặp tọa độ của Query và Key.\\
+$Q,K,V$ & Query, Key, Value & Mức khớp giữa Query và Key quyết định trọng số của từng Value.\\
+MHA & Multi-Head Attention & Kết hợp kết quả từ nhiều attention head chạy song song.\\
+--- & Self-Attention & Mỗi token sử dụng thông tin từ các token trong cùng chuỗi.\\
+--- & Cross-Attention & Decoder tìm thông tin liên quan trong đầu ra của encoder.\\
+--- & Padding Mask & Chặn các vị trí PAD khi tính attention.\\
+--- & Causal Mask & Chặn các token ở vị trí tương lai trong decoder.\\
+FFN & Feed-Forward Network & Biến đổi vector tại từng vị trí bằng cùng một mạng.\\
+LN & Layer Normalization & Chuẩn hóa các đặc trưng của từng token.\\
+Post-LN / Pre-LN & Post-LayerNorm / Pre-LayerNorm & Áp dụng LN sau phép cộng residual hoặc trước mỗi sublayer.\\
+ReLU & Rectified Linear Unit & Hàm kích hoạt của FFN trong bản Base.\\
+GELU & Gaussian Error Linear Unit & Hàm kích hoạt thay ReLU trong các bản cải tiến.\\
+\midrule
+--- & Residual Connection & Cộng đầu vào của sublayer với kết quả biến đổi để giữ thông tin ban đầu.\\
+--- & Weight Tying & Dùng chung trọng số cho hai lớp embedding và lớp chiếu đầu ra.\\
+--- & Teacher Forcing & Dùng các token đúng trước đó để dự đoán token tiếp theo khi huấn luyện.\\
+CE & Cross-Entropy & Loss đo mức xác suất mô hình gán cho token đúng.\\
+--- & Draft Model & Mô hình nhỏ đề xuất token để mô hình chính kiểm tra.\\
+--- & Greedy Decoding & Chọn token có xác suất cao nhất ở từng bước.\\
+--- & Beam Search & Giữ nhiều chuỗi ứng viên và xếp hạng theo tổng log xác suất.\\
+--- & Speculative Decoding & Đề xuất nhiều token rồi dùng mô hình chính kiểm tra song song.\\
+KV Cache & Key-Value Cache & Lưu Key và Value để dùng lại ở các bước sinh tiếp theo.\\
+PLD & Prompt Lookup Decoding & Tìm đoạn trùng với phần cuối chuỗi đã sinh để đề xuất token tiếp theo.\\
+PLD-v2 & Prompt Lookup Decoding v2 & Biến thể của nhóm, có xét cách viết tên riêng và các mẫu lặp của WebNLG.\\
+\midrule
+--- & Hallucination & Mô hình sinh thông tin không có căn cứ trong văn bản nguồn.\\
+--- & Parse Error & Đầu ra rỗng hoặc chứa ít nhất một đoạn không đúng định dạng ba trường.\\
+--- & Triple Overlap Rate & Tỷ lệ bộ ba tham chiếu đã xuất hiện nguyên vẹn trong tập train.\\
+--- & Precision / Recall & Tỷ lệ dự đoán đúng / tỷ lệ bộ ba tham chiếu mà mô hình tìm được.\\
+F1 & F1-score & Trung bình điều hòa của Precision và Recall.\\
+Micro-F1 & Micro-averaged F1 & Tính F1 từ tổng số bộ ba đúng, dự đoán và tham chiếu trên toàn tập.\\
+Macro-F1 & Macro-averaged F1 & Tính F1 riêng cho từng văn bản rồi lấy trung bình.\\
+Exact & Exact-Set Accuracy & Tỷ lệ văn bản có tập bộ ba dự đoán trùng hoàn toàn với tập tham chiếu.\\
+\bottomrule
+\end{tabularx}\par
+\endgroup

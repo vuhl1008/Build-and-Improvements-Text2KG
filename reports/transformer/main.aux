@@ -1,0 +1,100 @@
+\relax 
+\@writefile{lot}{\contentsline {table}{\numberline {I}{\ignorespaces Thuật ngữ và từ viết tắt}}{1}{}\protected@file@percent }
+\newlabel{tab:terms}{{I}{1}{}{table.1}{}}
+\citation{reverb}
+\citation{copyre}
+\citation{transformer}
+\citation{transformer}
+\@writefile{toc}{\contentsline {section}{\numberline {II}Introduction}{2}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {II-A}}Bối cảnh}{2}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {II-B}}Mục tiêu của bài toán}{2}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {II-C}}Ý nghĩa ứng dụng}{2}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {III}Related Work}{2}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-A}}Từ Relation Extraction đến Text-to-Triples}{2}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-B}}Transformer và Autoregressive Decoding}{2}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {IV}Phương pháp}{2}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-A}}Định nghĩa bài toán và định dạng đầu ra}{2}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-B}}Hướng tiếp cận 1: Transformer huấn luyện từ đầu}{2}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {\mbox  {IV-B}1}Kiến trúc tổng thể}{2}{}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces Kiến trúc Transformer Encoder--Decoder do nhóm tự cài đặt. Baseline dùng Post-LN và Sinusoidal Positional Encoding. Phiên bản cải tiến đưa LayerNorm lên trước mỗi sub-layer (Pre-LN) và dùng RoPE bên trong Self-Attention thay cho phép cộng Positional Encoding ở đầu vào.}}{3}{}\protected@file@percent }
+\newlabel{fig:arch}{{1}{3}{}{figure.1}{}}
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {\mbox  {IV-B}2}Token Embedding và Positional Embedding}{3}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {\mbox  {IV-B}3}Scaled Dot-Product Attention và Multi-Head Attention}{3}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {\mbox  {IV-B}4}Attention Masks}{3}{}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces Mặt nạ trong Decoder Self-Attention. Hàng $q_i$ là truy vấn, cột $k_j$ là khóa. Phép OR che một ô nếu đó là khóa \texttt  {PAD} hoặc nằm ở tương lai ($j>i$).}}{3}{}\protected@file@percent }
+\newlabel{fig:masks}{{2}{3}{}{figure.2}{}}
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {\mbox  {IV-B}5}Residual Connection, LayerNorm và Feed-Forward Network}{3}{}\protected@file@percent }
+\citation{bpe}
+\citation{tying}
+\citation{rope}
+\citation{preln}
+\citation{tying}
+\citation{loshchilov2019adamw}
+\citation{szegedy2016rethinking}
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {\mbox  {IV-B}6}Output Layer, huấn luyện và Decoding}{4}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {\mbox  {IV-B}7}Tokenizer}{4}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {\mbox  {IV-B}8}Cấu hình baseline}{4}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-C}}Các cải tiến cho Transformer tự cài đặt}{4}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {\mbox  {IV-C}1}Tầng 1. Điều chỉnh kiến trúc}{4}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {\mbox  {IV-C}2}Tầng 2. Ổn định quá trình huấn luyện}{4}{}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces Lịch learning rate của Improved. Đường liền biểu diễn lịch theo bước tối ưu. Các điểm đánh dấu giá trị ghi trong nhật ký cuối mỗi epoch.}}{4}{}\protected@file@percent }
+\newlabel{fig:lr}{{3}{4}{}{figure.3}{}}
+\citation{spec,chen2023accelerating}
+\citation{pld}
+\citation{he2024rest,oliaro2024suffix}
+\citation{gem}
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {\mbox  {IV-C}3}Tầng 3. Tái sử dụng Key và Value bằng KV Cache}{5}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {\mbox  {IV-C}4}Tầng 4. Từ Prompt Lookup đến hai drafter mới}{5}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {\mbox  {IV-C}5}Tầng 5. Đo tốc độ và xác định lỗi trên tập test}{5}{}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {II}{\ignorespaces Phân bố dữ liệu WebNLG+ tiếng Anh}}{5}{}\protected@file@percent }
+\newlabel{tab:data}{{II}{5}{}{table.2}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {V}Thực nghiệm và kết quả}{5}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-A}}Dữ liệu và quy trình đánh giá}{5}{}\protected@file@percent }
+\newlabel{sec:data}{{\mbox  {V-A}}{5}{}{subsection.5.1}{}}
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {\mbox  {V-A}1}Micro-F1, Macro-F1 và Exact-Set Accuracy}{5}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-B}}Thiết lập thực nghiệm}{5}{}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces Training Loss và Validation Loss theo epoch. Trục tung dùng thang logarit. Khi huấn luyện, chỉ Base dùng Cross-Entropy không kèm Label Smoothing. Khi đánh giá trên tập validation, cả Base và Improved đều tắt Label Smoothing. Base kết thúc huấn luyện ở epoch 10.}}{6}{}\protected@file@percent }
+\newlabel{fig:loss}{{4}{6}{}{figure.4}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {III}{\ignorespaces Cấu hình Base và Improved với cùng random seed 42}}{6}{}\protected@file@percent }
+\newlabel{tab:setup}{{III}{6}{}{table.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-C}}Training Loss và Validation Loss}{6}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-D}}Chất lượng trích xuất}{6}{}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces Micro-F1 của Improved ở đợt 2 theo số bộ ba tham chiếu. Validation gồm các domain đã gặp. Tập test gồm cả domain đã gặp và domain mới.}}{6}{}\protected@file@percent }
+\newlabel{fig:quality}{{5}{6}{}{figure.5}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-E}}Tốc độ sinh và chi phí suy luận}{6}{}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {IV}{\ignorespaces So sánh Transformer Base và các cải tiến qua hai đợt chạy trên 1.779 văn bản test. Bốn chỉ số chất lượng và tỷ lệ chấp nhận token đề xuất $\alpha $ tính theo \%.}}{7}{}\protected@file@percent }
+\newlabel{tab:main}{{IV}{7}{}{table.4}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {V}{\ignorespaces Micro-F1 (\%) trên toàn tập validation và trên từng nhóm văn bản của tập test theo số bộ ba tham chiếu}}{7}{}\protected@file@percent }
+\newlabel{tab:buckets}{{V}{7}{}{table.5}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-F}}Phân tích một số dự đoán}{7}{}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {6}{\ignorespaces Thông lượng và hệ số tăng tốc trên 1.779 văn bản test. Hệ số tăng tốc bằng 579,58 ms chia cho thời gian mỗi mẫu của cấu hình tương ứng. Các cấu hình ở $\gamma =6$ dùng mốc Greedy từ lượt $\gamma =4$.}}{7}{}\protected@file@percent }
+\newlabel{fig:speed}{{6}{7}{}{figure.6}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {VI}Thảo luận và phân tích lỗi}{7}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VI-A}}Khả năng khái quát hóa trên domain mới}{7}{}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {VI}{\ignorespaces Đầu ra nguyên văn trên tập test. Số mẫu là phần cuối của ID {\normalfont  \ttfamily  web\_nlg\_en-test-}. Base dùng Greedy Decoding. Kết quả Improved lấy từ đợt 2.}}{8}{}\protected@file@percent }
+\newlabel{tab:examples}{{VI}{8}{}{table.6}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VI-B}}Số lượng bộ ba và hiện tượng Overlapping Triples}{8}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VI-C}}Sai Predicate, sai thực thể và Hallucination}{8}{}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {VII}{\ignorespaces Số văn bản trong tập test theo loại lỗi. Một văn bản có thể thuộc nhiều nhóm. Base dùng Greedy Decoding.}}{8}{}\protected@file@percent }
+\newlabel{tab:errors}{{VII}{8}{}{table.7}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VI-D}}Parse Error và giới hạn của Exact Match}{8}{}\protected@file@percent }
+\bibcite{webnlg}{1}
+\bibcite{reverb}{2}
+\bibcite{copyre}{3}
+\bibcite{transformer}{4}
+\bibcite{bpe}{5}
+\bibcite{tying}{6}
+\bibcite{rope}{7}
+\bibcite{preln}{8}
+\bibcite{spec}{9}
+\bibcite{pld}{10}
+\bibcite{gem}{11}
+\bibcite{loshchilov2019adamw}{12}
+\bibcite{szegedy2016rethinking}{13}
+\bibcite{chen2023accelerating}{14}
+\bibcite{he2024rest}{15}
+\bibcite{oliaro2024suffix}{16}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {VI-E}}Hạn chế của thực nghiệm}{9}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {VII}Kết luận}{9}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{Tài liệu tham khảo}{9}{}\protected@file@percent }
+\gdef \@abspage@last{9}

@@ -1,0 +1,288 @@
+\section{Thực nghiệm và kết quả}
+\subsection{Dữ liệu và quy trình đánh giá}\label{sec:data}
+Chúng tôi sử dụng phần tiếng Anh của WebNLG+ 2020 do GEM cung cấp~\cite{gem}. Mỗi dòng dữ liệu gốc chứa một câu trong trường \code{target} và các bộ ba tương ứng trong trường \code{input}. Để huấn luyện theo chiều Text-to-Triples, chúng tôi dùng câu làm đầu vào và chuỗi bộ ba làm nhãn. Văn bản được chuẩn hóa theo Unicode NFC, gộp khoảng trắng liên tiếp và giữ nguyên dấu câu trong các giá trị. Bảng~\ref{tab:data} thống kê dữ liệu sau khi loại bộ ba trùng trong từng văn bản.
+\begin{table}[t]
+\tabstyle
+\caption{Phân bố dữ liệu WebNLG+ tiếng Anh}
+\label{tab:data}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+Thống kê & Train & Validation & Test\\
+\midrule
+Văn bản & 35.426 & 1.667 & 1.779\\
+Số domain & 16 & 16 & 19\\
+Số bộ ba (tính theo lượt) & 104.799 & 4.841 & 5.639\\
+Văn bản có 1 bộ ba & 7.686 & 403 & 369\\
+Văn bản có 2 bộ ba & 6.948 & 313 & 349\\
+Văn bản có $\geq 3$ bộ ba & 20.792 & 951 & 1.061\\
+Triple Overlap Rate & --- & 99,19\% & 36,62\%\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+Triple Overlap Rate được tính theo số lần xuất hiện của bộ ba trong tập đang xét. Một bộ ba được tính là đã gặp nếu cả Subject, Predicate và Object cùng khớp với một bộ ba trong tập train, dù câu mô tả khác nhau. Trên tập test, 2.065 trong 5.639 lượt bộ ba thỏa điều kiện này.
+
+Ở cấp văn bản, 813 mẫu test (45,70\%) thuộc ba domain mới là \emph{Film}, \emph{MusicalWork} và \emph{Scientist}. Nếu xét riêng Predicate, có 528 mẫu (29,68\%) chứa ít nhất một quan hệ chưa xuất hiện trong tập train. Một văn bản có thể thuộc cả hai nhóm.
+
+\subsubsection{Micro-F1, Macro-F1 và Exact-Set Accuracy}
+Gọi $G_i$ và $\widehat G_i$ lần lượt là tập bộ ba tham chiếu và tập dự đoán hợp lệ của văn bản $i$. Khi so khớp, chúng tôi phân biệt chữ hoa và chữ thường, chỉ bỏ khoảng trắng ở hai đầu mỗi trường. Đặt $c_i=|G_i\cap\widehat G_i|$, $n_i=|G_i|$ và $m_i=|\widehat G_i|$. Với $N$ văn bản, ba chỉ số được tính như sau.
+\begin{equation}
+\begin{aligned}
+ F_{\rm micro}&=\frac{2\sum_i c_i}{\sum_i(m_i+n_i)},\\
+ F_{\rm macro}&=\frac1N\sum_i\frac{2c_i}{m_i+n_i},\\
+ {\rm Exact}&=\frac1N\sum_i\mathbf1[\widehat G_i=G_i].
+\end{aligned}
+\end{equation}
+Chúng tôi ghi nhận Parse Error khi đầu ra rỗng hoặc có ít nhất một đoạn sai định dạng. Ví dụ, nếu một chuỗi chứa hai bộ ba hợp lệ và một đoạn thiếu trường, bộ chấm vẫn tính điểm cho hai bộ ba hợp lệ. Vì thế, một văn bản có thể vừa khớp toàn bộ tập tham chiếu vừa có Parse Error.
+
+\subsection{Thiết lập thực nghiệm}
+\begin{table}[t]
+\tabstyle
+\caption{Cấu hình Base và Improved với cùng random seed 42}
+\label{tab:setup}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lll@{}}
+\toprule
+Thành phần & Base & Improved\\
+\midrule
+Encoder / Decoder & 6 / 6 lớp & 6 / 6 lớp\\
+$d$, số head, $d_{\rm ff}$ & 512, 8, 2.048 & 512, 8, 2.048\\
+Vocab size / Max length & 4.096 / 512 & 4.096 / 512\\
+Positional Embedding & Sin/cos & RoPE\\
+LayerNorm / Activation & Post-LN, ReLU & Pre-LN, GELU\\
+Weight Tying & Có & Có\\
+Dropout & 0,10 & 0,10\\
+Optimizer & Adam & AdamW\\
+Learning rate & $10^{-4}$ cố định & Đỉnh $3\times10^{-4}$\\
+Warmup / Decay & Không & 10\% / cosine\\
+Label Smoothing & 0 & 0,1\\
+Gradient Clipping & Không & 1,0\\
+Weight decay & 0 & 0,01\\
+Batch size / Epochs & 16 / 10 & 64 / 15\\
+Epoch tốt nhất & 10 & 13\\
+Số tham số & 46.235.648 & 46.241.792\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=.97\textwidth]{figures/loss-plot.pdf}
+\caption{Training Loss và Validation Loss theo epoch. Trục tung dùng thang logarit. Khi huấn luyện, chỉ Base dùng Cross-Entropy không kèm Label Smoothing. Khi đánh giá trên tập validation, cả Base và Improved đều tắt Label Smoothing. Base kết thúc huấn luyện ở epoch 10.}
+\label{fig:loss}
+\end{figure*}
+
+Bảng~\ref{tab:setup} so sánh Transformer Base với phiên bản cải tiến chính (Improved). Cả Adam và AdamW đều dùng $(\beta_1,\beta_2)=(0{,}9,0{,}98)$ và $\varepsilon=10^{-9}$. Với mỗi mô hình, chúng tôi chọn checkpoint có Validation Loss thấp nhất. Cả hai phiên bản đều dùng Weight Tying. Improved có thêm $4d+4096=6144$ tham số từ hai LayerNorm cuối và bias của Output Layer.
+
+Base chạy trên Tesla T4 ở Colab với batch size 8 khi đánh giá và giới hạn 512 token mới. Improved chạy trên Kaggle với CUDA và xử lý từng mẫu. Mã đánh giá hiện đặt giới hạn mặc định là 128 token mới, nhưng log không lưu giá trị thực tế của từng đợt. Vì vậy, các điểm số phản ánh kết quả của từng cấu hình đã chạy. Khi so sánh tốc độ, chúng tôi lấy mốc trên cùng checkpoint và trong cùng lượt đo.
+
+\subsection{Training Loss và Validation Loss}
+Trong Hình~\ref{fig:loss}, Validation Loss của Base giảm từ 0,9419 xuống 0,1235 sau 10 epoch. Improved đạt mức thấp nhất là 0,1120 ở epoch 13 rồi tăng nhẹ lên 0,1129 ở epoch 15.
+
+Validation Loss đo xác suất của từng token khi mô hình đã biết các token đúng trước đó. Micro-F1 đo số bộ ba khớp cả ba trường khi mô hình tự sinh toàn bộ chuỗi.
+
+\subsection{Chất lượng trích xuất}
+\begin{table*}[!t]
+\tabstyle
+\caption{So sánh Transformer Base và các cải tiến qua hai đợt chạy trên 1.779 văn bản test. Bốn chỉ số chất lượng và tỷ lệ chấp nhận token đề xuất $\alpha$ tính theo \%.}
+\label{tab:main}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}l l rrrr rrrr@{}}
+\toprule
+Mô hình & Decoding & Micro-F1 & Macro-F1 & Exact-Set & Parse Error & ms/mẫu & token/s & $\alpha$ & Speedup\\
+\midrule
+Base & Greedy & 22,83 & 19,05 & 4,33 & 2,30 & --- & --- & --- & ---\\
+Base & Beam Search ($k=3$) & 23,43 & 19,51 & 4,38 & \textbf{0,39} & --- & --- & --- & ---\\
+\midrule
+\multicolumn{10}{@{}l}{\emph{Đợt 1. Improved và ba chế độ decoding đầu tiên ($\gamma=4$)}}\\
+Improved & Greedy & \textbf{29,39} & \textbf{24,02} & \textbf{9,84} & 6,30 & 571,73 & 86,5 & --- & 1,00$\times$\\
+Improved & Greedy + KV Cache & \textbf{29,39} & \textbf{24,02} & \textbf{9,84} & 6,30 & 514,58 & 96,1 & --- & 1,11$\times$\\
+Improved & PLD & \textbf{29,39} & \textbf{24,02} & \textbf{9,84} & 6,30 & 430,39 & 114,9 & 17,9 & \textbf{1,33}$\boldsymbol{\times}$\\
+\midrule
+\multicolumn{10}{@{}l}{\emph{Đợt 2. So sánh năm chế độ trên cùng checkpoint ($\gamma=4$)}}\\
+Improved & Greedy & 29,10 & 23,89 & 9,78 & 6,91 & 579,58 & 85,0 & --- & 1,00$\times$\\
+Improved & Greedy + KV Cache & 29,10 & 23,89 & 9,78 & 6,91 & 500,47 & 98,5 & --- & 1,16$\times$\\
+Improved & PLD & 29,10 & 23,89 & 9,78 & 6,91 & 407,25 & 121,0 & 17,8 & 1,42$\times$\\
+Improved & PLD-v2 & 29,10 & 23,89 & 9,78 & 6,91 & 291,98 & 168,8 & \textbf{37,7} & \textbf{1,98}$\boldsymbol{\times}$\\
+Improved & Draft Model & 29,10 & 23,89 & 9,78 & 6,91 & 534,98 & 92,1 & \textbf{37,7} & 1,08$\times$\\
+\midrule
+\multicolumn{10}{@{}l}{\emph{Đợt 2. Tăng độ dài đề xuất ($\gamma=6$)}}\\
+Improved & Greedy + KV Cache & 29,10 & 23,89 & 9,78 & 6,91 & 504,70 & 97,6 & --- & 1,00$\times$\\
+Improved & PLD-v2 & 29,10 & 23,89 & 9,78 & 6,91 & \textbf{277,42} & \textbf{177,6} & 31,3 & \textbf{1,82}$\boldsymbol{\times}$\\
+Improved & Draft Model & 29,10 & 23,89 & 9,78 & 6,91 & 612,94 & 80,4 & 29,3 & 0,82$\times$\\
+\bottomrule
+\end{tabular*}
+\par\smallskip\raggedright\scriptsize Chữ đậm đánh dấu giá trị tốt nhất của từng cột, kể cả các giá trị bằng nhau ở độ chính xác hiển thị. Parse Error và ms/mẫu càng thấp càng tốt. Các chỉ số còn lại càng cao càng tốt. Riêng Speedup được so trong từng nhóm đo. Speedup là tỷ số giữa thời gian ở dòng đầu mỗi nhóm và thời gian của dòng đang xét. Base được đo theo batch trên phần cứng khác, nên bảng chỉ trình bày các chỉ số chất lượng của Base. Trong mỗi nhóm của hai đợt Kaggle, mọi chế độ đều sinh cùng chuỗi token ID trên cả 1.779 mẫu.
+\end{table*}
+Ở đợt 1, Improved đạt Micro-F1 29,39\%. Đợt 2 mở rộng thử nghiệm lên năm phương pháp decoding và ghi nhận 29,10\%. Chúng tôi chọn đợt 2 để phân tích theo số bộ ba và loại lỗi vì đợt này có thống kê chi tiết. Dữ liệu hiện có chưa giải thích được chênh lệch 0,29 điểm giữa hai đợt.
+
+So với Base dùng Greedy Decoding, Improved ở đợt 2 tăng 6,27 điểm phần trăm Micro-F1 và 5,45 điểm phần trăm Exact (Bảng~\ref{tab:main}). Tuy nhiên, tỷ lệ Parse Error cũng tăng từ 2,30\% lên 6,91\%. Riêng với Base, chuyển từ Greedy Decoding sang Beam Search giảm số văn bản sai định dạng từ 41 xuống 7, trong khi số văn bản khớp toàn bộ chỉ tăng từ 77 lên 78.
+
+\begin{table}[t]
+\tabstyle
+\caption{Micro-F1 (\%) trên toàn tập validation và trên từng nhóm văn bản của tập test theo số bộ ba tham chiếu}
+\label{tab:buckets}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+ & Validation & \multicolumn{3}{c}{Test}\\
+\cmidrule(lr){3-5}
+Mô hình & Tất cả & 1 & 2 & $\geq3$\\
+\midrule
+Base, Greedy & --- & 2,18 & 19,92 & 25,20\\
+Base, Beam 3 & --- & 2,21 & 20,56 & 25,85\\
+Improved, đợt 2 & \textbf{89,84} & \textbf{4,30} & \textbf{24,48} & \textbf{32,09}\\
+\bottomrule
+\end{tabular*}
+\par\smallskip\raggedright\scriptsize Với Base, log chỉ ghi Validation Loss nên không có Micro-F1 trên tập validation.
+\end{table}
+
+Nhóm từ ba bộ ba trở lên chiếm 4.572 trong 5.639 bộ ba tham chiếu trên tập test. Improved đạt Micro-F1 32,09\% ở nhóm này, trong khi nhóm một bộ ba chỉ đạt 4,30\% (Bảng~\ref{tab:buckets}). Hình~\ref{fig:quality} đối chiếu từng nhóm với tập validation.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=\columnwidth]{figures/validation-test.pdf}
+\caption{Micro-F1 của Improved ở đợt 2 theo số bộ ba tham chiếu. Validation gồm các domain đã gặp. Tập test gồm cả domain đã gặp và domain mới.}
+\label{fig:quality}
+\end{figure}
+
+\subsection{Tốc độ sinh và chi phí suy luận}
+
+\begin{table*}[!t]
+\tabstyle
+\caption{Đầu ra nguyên văn trên tập test. Số mẫu là phần cuối của ID {\normalfont\ttfamily web\_nlg\_en-test-}. Base dùng Greedy Decoding. Kết quả Improved lấy từ đợt 2.}
+\label{tab:examples}
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Mẫu 2} & \textit{MotorSport Vision is located in the city of Fawkham.}\\
+Tham chiếu & \code{MotorSport\_Vision | city | Fawkham}\\
+Base & \code{Sportpark\_International\_Airport | owner | Firoust\_Mal}\\
+Improved & \code{Motor\_Friedkham | city | Visayor,\_F.C.}\\
+\midrule
+\textbf{Mẫu 71} & \textit{The total area of the city of Detroit is 370.03 square kilometers.}\\
+Tham chiếu & \code{Detroit | areaTotal | 370.03}\\
+Base & \code{(29075)\_1950\_DA | density | 3.5 (kilograms)}\\
+Improved & \code{Detroit | areaTotal | 37.03 (square kilometres)}\\
+\midrule
+\textbf{Mẫu 844} & \textit{The 12 cylinder ALCO RS-3 is 17068.8 millimetres long.}\\
+Tham chiếu & \code{ALCO\_RS-3 | cylinderCount | 12 ; ALCO\_RS-3 | length | 17068.8 (millimetres)}\\
+Base & \code{ALCO\_RS-3 | length | 17068.8 (millimetres)}\\
+\midrule
+\textbf{Mẫu 746} & \textit{Abraham A. Ribicoff was born and raised in the US.}\\
+Tham chiếu & \code{Abraham\_A.\_Ribicoff | birthPlace | United\_States ; Abraham\_A.\_Ribicoff | nationality | United\_States}\\
+Base & \code{Abraham\_A.\_Ribicoff | nationality | United\_States ; Abraham\_A.\_Ribicoff | birthPlace | United\_States}\\
+\bottomrule
+\end{tabularx}
+\end{table*}
+Ở đợt~1, KV Cache giảm thời gian từ 571,73 xuống 514,58 ms/mẫu. Khi bổ sung PLD, thời gian còn 430,39 ms/mẫu, nhanh gấp 1,33 lần Greedy trong cùng lượt đo (Bảng~\ref{tab:main}).
+
+Với $\gamma=4$, PLD-v2 và Draft Model đều có tỷ lệ chấp nhận 37,7\%. Tuy vậy, PLD-v2 chỉ cần 291,98 ms/mẫu, trong khi Draft Model cần 534,98 ms/mẫu vì phải tự sinh chuỗi đề xuất. Khi tăng $\gamma$ lên 6, Draft Model còn chậm hơn Greedy Decoding dùng KV Cache.
+
+Với Improved, PLD-v2 ở $\gamma=6$ nhanh gấp $1{,}82$ lần Greedy có KV Cache trong cùng lượt đo. Con số $2{,}09$ lần dùng một mốc khác, lấy thời gian Greedy không dùng KV Cache từ lượt $\gamma=4$ chia cho thời gian PLD-v2 từ lượt $\gamma=6$ ($579{,}58/277{,}42$).
+
+Hình~\ref{fig:speed} dùng chung mốc Greedy 579,58 ms/mẫu để so sánh các cấu hình của đợt~2. Bảng~\ref{tab:main} ghi thêm speedup theo mốc riêng của từng lượt đo.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=\columnwidth]{figures/decoding-speed.pdf}
+\caption{Thông lượng và hệ số tăng tốc trên 1.779 văn bản test. Hệ số tăng tốc bằng 579,58 ms chia cho thời gian mỗi mẫu của cấu hình tương ứng. Các cấu hình ở $\gamma=6$ dùng mốc Greedy từ lượt $\gamma=4$.}
+\label{fig:speed}
+\end{figure}
+
+\subsection{Phân tích một số dự đoán}
+
+Ở mẫu 2 trong Bảng~\ref{tab:examples}, Improved chọn đúng quan hệ \code{city} nhưng viết sai cả tên tổ chức lẫn địa danh. Ở mẫu 71, Improved nhận ra \code{Detroit} và \code{areaTotal} nhưng viết \code{37.03} thay cho \code{370.03} và thêm đơn vị đo. Cả hai đầu ra đều có đủ ba trường nhưng không khớp bộ ba tham chiếu.
+
+Ở mẫu 844, Base trích xuất đúng chiều dài nhưng bỏ sót số xi lanh. Với một bộ ba dự đoán đúng trên hai bộ ba tham chiếu, Precision bằng 1, Recall bằng $1/2$ và F1 bằng $2/3$, còn Exact bằng 0. Ở mẫu 746, Base sinh đủ hai bộ ba theo thứ tự ngược với nhãn nên Exact vẫn bằng 1.
+
+\section{Thảo luận và phân tích lỗi}
+\subsection{Khả năng khái quát hóa trên domain mới}
+Improved đạt Micro-F1 89,84\% và Exact 68,33\% trên tập validation. Trên tập test, hai chỉ số này giảm xuống 29,10\% và 9,78\%. Chênh lệch 60,74 điểm phần trăm Micro-F1 cần được xem xét cùng với Triple Overlap Rate ở Bảng~\ref{tab:data}. Gần như toàn bộ các bộ ba trong tập validation đã xuất hiện ở tập train, trong khi tỷ lệ này ở tập test chỉ hơn một phần ba. Vì vậy, điểm validation cao chưa cho biết mô hình xử lý các bộ ba mới tốt đến đâu.
+
+Khi chấm lại đầu ra của Base theo domain, chúng tôi nhận thấy Greedy Decoding đạt Micro-F1 39,45\% trên 966 văn bản thuộc domain đã gặp và chỉ 0,45\% trên 813 văn bản thuộc domain mới. Với Beam Search, hai con số tương ứng là 40,60\% và 0,37\%. Việc giữ thêm chuỗi ứng viên không thu hẹp được khoảng cách này.
+
+Trong 528 văn bản có Predicate mới, không văn bản nào được Improved dự đoán đúng toàn bộ ở đợt 2. Dù Exact bằng 0, những bộ ba đúng trong các văn bản này vẫn đóng góp vào Micro-F1.
+
+\subsection{Số lượng bộ ba và hiện tượng Overlapping Triples}
+Với nhóm một bộ ba, Improved đạt Micro-F1 82,93\% trên tập validation nhưng chỉ đạt 4,30\% trên tập test. Khi chỉ có một bộ ba tham chiếu, sai một trường cũng khiến văn bản không còn bộ ba nào khớp. Với nhiều bộ ba, mô hình vẫn có thể trích xuất đúng một phần. Chẳng hạn, nhóm từ ba bộ ba trở lên đạt Micro-F1 32,09\% nhưng Exact chỉ đạt 8,95\%, thấp hơn mức 18,05\% của nhóm hai bộ ba.
+
+Để phân tích Overlapping Triples, chúng tôi dùng tệp dự đoán đầy đủ của Base. Trong 349 văn bản có hai bộ ba, Greedy Decoding đạt Micro-F1 24,21\% trên 265 văn bản có chung Subject và 6,82\% trên 84 văn bản có hai Subject khác nhau. Khi Subject lặp lại, mô hình có thể dùng lại định danh vừa sinh.
+
+Trường hợp khó hơn là cùng một cặp Subject và Object có nhiều Predicate. Trong 125 văn bản có cấu trúc này, Base dùng Greedy Decoding chỉ đạt Micro-F1 5,79\% và Exact 1,60\%. Mẫu 746 là một trong hai văn bản được dự đoán đúng toàn bộ. Vì các nhóm cũng khác nhau về domain và từ vựng, chưa thể quy chênh lệch điểm số cho riêng cấu trúc của đồ thị.
+
+\subsection{Sai Predicate, sai thực thể và Hallucination}
+\begin{table}[t]
+\tabstyle
+\caption{Số văn bản trong tập test theo loại lỗi. Một văn bản có thể thuộc nhiều nhóm. Base dùng Greedy Decoding.}
+\label{tab:errors}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrr@{}}
+\toprule
+Loại lỗi & Base & Improved\\
+\midrule
+Sai Predicate & 1.535 & 1.216\\
+Sai thực thể/giá trị & 382 & 744\\
+Thiếu bộ ba & 389 & 483\\
+Thừa bộ ba & 541 & 351\\
+Parse Error & 41 & 123\\
+\bottomrule
+\end{tabular*}
+\end{table}
+Bảng~\ref{tab:errors} sử dụng cùng một quy tắc phân loại cho Base và Improved. Khi mô hình sinh một bộ ba sai thay cho bộ ba tham chiếu, chúng tôi kiểm tra xem Predicate cần tìm có xuất hiện trong dự đoán hay không. Nếu không có, bộ chấm ghi nhận lỗi Predicate. Nếu có, bộ chấm kiểm tra tiếp Subject và Object sau khi chuẩn hóa cách viết. Do thứ tự kiểm tra này, một mô hình thường xuyên chọn sai Predicate có thể ghi nhận ít lỗi thực thể. Vì vậy, không thể kết luận Base sao chép tên tốt hơn chỉ vì có ít lỗi thực thể hơn.
+
+Chúng tôi xác định thiếu hay thừa bằng cách so sánh số bộ ba hợp lệ với số bộ ba tham chiếu. Sinh thừa là một dấu hiệu của Hallucination, nhưng mô hình vẫn có thể bịa thông tin ngay cả khi sinh đúng số lượng. Chẳng hạn, ở mẫu 2, Base đề cập đến một sân bay và chủ sở hữu dù câu nguồn chỉ nói về vị trí của MotorSport Vision.
+
+\subsection{Parse Error và giới hạn của Exact Match}
+Ở mẫu 224, câu “Death on a Factory Farm was released by HBO.” cho biết kênh phát sóng. So sánh hai chuỗi dưới đây cho thấy vì sao bộ chấm loại dự đoán của Base.
+\par\smallskip
+{\raggedright\footnotesize
+\textit{Tham chiếu}\par
+\code{Death\_on\_a\_Factory\_Farm | broadcastedBy | HBO}\par
+\textit{Dự đoán của Base}\par
+\code{Ferencváleh\_Rouleau | propeanutomobile}\par}
+\smallskip
+Dự đoán chỉ có hai trường nên không tạo thành bộ ba hợp lệ. Ở mẫu 71, Improved lại sinh đủ ba trường nhưng viết sai giá trị và thêm đơn vị đo. Cả hai dự đoán đều không khớp nhãn, song chỉ mẫu 224 mắc Parse Error.
+
+Để phân biệt lỗi về giá trị với lỗi về cách viết, có thể đánh giá riêng các trường số sau khi quy đổi về cùng đơn vị. Trong bài này, chúng tôi giữ nguyên quy tắc Exact Match cho mọi mô hình để các kết quả có thể so sánh với nhau.
+
+
+
+\subsection{Hạn chế của thực nghiệm}
+Transformer được huấn luyện từ đầu nên các vector biểu diễn token (embedding) chỉ được học từ 35.426 cặp văn bản và chuỗi bộ ba trong tập train. Với một tên riêng lần đầu xuất hiện ở tập test, BPE vẫn mã hóa được tên đó thành các token. Khó khăn nằm ở việc nhận ra những token nào hợp thành tên, xác định thực thể đóng vai trò chủ thể hay đối tượng và sinh đúng định danh trong bộ ba. Mẫu 2 ở Bảng~\ref{tab:examples} minh họa lỗi ở bước này: Improved chọn đúng quan hệ \code{city} nhưng viết sai cả tên tổ chức \emph{MotorSport Vision} lẫn địa danh \emph{Fawkham}.
+
+Với một quan hệ chưa từng xuất hiện trong tập train, mô hình thiếu ví dụ ghép cách diễn đạt trong câu nguồn với nhãn Predicate tương ứng. Ngay cả khi nhận diện đúng hai thực thể, decoder vẫn có thể gán cho chúng một quan hệ quen thuộc. Trong 528 văn bản test chứa ít nhất một Predicate mới, Improved không khôi phục đúng toàn bộ tập bộ ba của văn bản nào. Kết quả này phản ánh độ khó của nhóm mẫu. Phép đo Exact-Set tính trên cả văn bản nên chưa tách được lỗi chọn quan hệ khỏi lỗi sinh tên thực thể.
+
+Thiết kế thực nghiệm cũng giới hạn cách diễn giải kết quả. Nhóm chỉ dùng một hạt giống ngẫu nhiên nên chưa ước lượng được mức dao động giữa các lần huấn luyện. Ngoài ra, từ Base sang Improved, kiến trúc, lịch learning rate, batch size và số epoch cùng thay đổi. Vì vậy, mức tăng Micro-F1 đo được phản ánh tác động chung của cả cấu hình.
+
+
+\section{Kết luận}
+Trên tập test của WebNLG+ 2020, Improved ở đợt đối chiếu chính đạt Micro-F1 29,10\%, tăng 6,27 điểm phần trăm so với Base dùng Greedy Decoding. Hình~\ref{fig:quality} cho thấy chênh lệch lớn nhất giữa validation và test ở nhóm một bộ ba (82,93\% và 4,30\%).
+
+Trên cùng checkpoint Improved ở $\gamma=6$, PLD-v2 giảm thời gian trung bình từ 504,70 xuống 277,42 ms/mẫu so với Greedy có KV Cache và giữ nguyên chuỗi token trên cả 1.779 mẫu.
+
+\begin{thebibliography}{12}
+\bibitem{webnlg} T. Castro Ferreira \emph{et al.}, \srcurl{https://aclanthology.org/2020.webnlg-1.7/}{“The 2020 bilingual, bi-directional WebNLG+ shared task: Overview and evaluation results (WebNLG+ 2020),”} in \emph{Proc. WebNLG+}, 2020.
+\bibitem{reverb} A. Fader, S. Soderland, and O. Etzioni, \srcurl{https://aclanthology.org/D11-1142/}{“Identifying relations for open information extraction,”} in \emph{Proc. EMNLP}, 2011.
+\bibitem{copyre} X. Zeng, D. Zeng, S. He, K. Liu, and J. Zhao, \srcurl{https://aclanthology.org/P18-1047/}{“Extracting relational facts by an end-to-end neural model with copy mechanism,”} in \emph{Proc. ACL}, 2018.
+\bibitem{transformer} A. Vaswani \emph{et al.}, \srcurl{https://arxiv.org/pdf/1706.03762}{“Attention is all you need,”} in \emph{NeurIPS}, 2017.
+\bibitem{bpe} R. Sennrich, B. Haddow, and A. Birch, \srcurl{https://aclanthology.org/P16-1162/}{“Neural machine translation of rare words with subword units,”} in \emph{Proc. ACL}, 2016.
+\bibitem{tying} O. Press and L. Wolf, \srcurl{https://aclanthology.org/E17-2025/}{“Using the output embedding to improve language models,”} in \emph{Proc. EACL}, 2017.
+\bibitem{rope} J. Su \emph{et al.}, \srcurl{https://arxiv.org/abs/2104.09864}{“RoFormer: Enhanced Transformer with rotary position embedding,”} \emph{Neurocomputing}, vol. 568, 2024.
+\bibitem{preln} R. Xiong \emph{et al.}, \srcurl{https://proceedings.mlr.press/v119/xiong20b.html}{“On layer normalization in the Transformer architecture,”} in \emph{Proc. ICML}, 2020.
+\bibitem{spec} Y. Leviathan, M. Kalman, and Y. Matias, \srcurl{https://proceedings.mlr.press/v202/leviathan23a.html}{“Fast inference from Transformers via speculative decoding,”} in \emph{Proc. ICML}, 2023.
+\bibitem{pld} A. Saxena, \srcurl{https://github.com/apoorvumang/prompt-lookup-decoding}{“Prompt lookup decoding,”} GitHub, 2023.
+\bibitem{gem} S. Gehrmann \emph{et al.}, \srcurl{https://aclanthology.org/2021.gem-1.10/}{“The GEM benchmark: Natural language generation, its evaluation and metrics,”} in \emph{Proc. GEM}, 2021.
+\bibitem{loshchilov2019adamw}
+I.~Loshchilov and F.~Hutter, ``Decoupled weight decay regularization,'' in
+\emph{Int.\ Conf.\ on Learning Representations (ICLR)}, 2019.
+\bibitem{szegedy2016rethinking}
+C.~Szegedy, V.~Vanhoucke, S.~Ioffe, J.~Shlens, and Z.~Wojna, ``Rethinking the
+Inception architecture for computer vision,'' in \emph{Proc.\ CVPR}, 2016.
+\bibitem{chen2023accelerating}
+C.~Chen, S.~Borgeaud, G.~Irving, J.-B.~Lespiau, L.~Sifre, and J.~Jumper,
+``Accelerating large language model decoding with speculative sampling,''
+\emph{arXiv:2302.01318}, 2023.
+\bibitem{he2024rest}
+Z.~He, Z.~Zhong, T.~Cai, J.~D.~Lee, and D.~He, ``REST: Retrieval-based
+speculative decoding,'' in \emph{Proc.\ NAACL}, 2024.
+\bibitem{oliaro2024suffix}
+G.~Oliaro, Z.~Jia, D.~Campos, and A.~Qiao, ``SuffixDecoding: A model-free
+approach to speeding up large language model inference,''
+\emph{arXiv:2411.04975}, 2024.
+\end{thebibliography}

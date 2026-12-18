@@ -1,0 +1,53 @@
+\documentclass[tikz,border=2pt]{standalone}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds}
+\begin{document}
+\begin{tikzpicture}[
+  font=\scriptsize,
+  blk/.style={draw, rounded corners=2pt, minimum width=2.45cm, minimum height=0.48cm, align=center, fill=white},
+  att/.style={blk, fill=orange!18},
+  ffn/.style={blk, fill=cyan!15},
+  nrm/.style={blk, fill=yellow!25, minimum height=0.38cm},
+  emb/.style={blk, fill=green!15},
+  arr/.style={-{Stealth[length=1.6mm]}, thick},
+  node distance=0.16cm
+]
+% Encoder column
+\node[emb] (srcemb) {Token embedding $\times\sqrt{d}$\\+ positional encoding};
+\node[att, above=0.35cm of srcemb] (esa) {Multi-head self-attention\\(padding mask)};
+\node[nrm, above=of esa] (en1) {Add \& LayerNorm};
+\node[ffn, above=of en1] (effn) {Feed-forward};
+\node[nrm, above=of effn] (en2) {Add \& LayerNorm};
+\node[below=0.25cm of srcemb] (srcin) {Source tokens (text)};
+\begin{scope}[on background layer]
+\node[draw, dashed, fit=(esa)(en2), inner sep=4pt, label={[font=\scriptsize]left:$6\times$}] (encbox) {};
+\end{scope}
+\node[above=0.12cm of encbox, font=\scriptsize\bfseries] {Encoder};
+
+% Decoder column
+\node[emb, right=1.5cm of srcemb] (tgtemb) {Token embedding $\times\sqrt{d}$\\+ positional encoding};
+\node[att, above=0.35cm of tgtemb] (dsa) {Masked multi-head\\self-attention (causal)};
+\node[nrm, above=of dsa] (dn1) {Add \& LayerNorm};
+\node[att, above=of dn1] (dca) {Cross-attention\\(Q: decoder, K/V: memory)};
+\node[nrm, above=of dca] (dn2) {Add \& LayerNorm};
+\node[ffn, above=of dn2] (dffn) {Feed-forward};
+\node[nrm, above=of dffn] (dn3) {Add \& LayerNorm};
+\node[below=0.25cm of tgtemb] (tgtin) {Target tokens (shifted right)};
+\begin{scope}[on background layer]
+\node[draw, dashed, fit=(dsa)(dn3), inner sep=4pt, label={[font=\scriptsize]right:$\times 6$}] (decbox) {};
+\end{scope}
+\node[above=0.12cm of decbox, font=\scriptsize\bfseries] {Decoder};
+\node[blk, fill=gray!15, above=0.45cm of decbox] (proj) {Linear layer + softmax};
+\node[above=0.15cm of proj] (out) {Next-token probabilities};
+
+\draw[arr] (srcin) -- (srcemb);
+\draw[arr] (srcemb) -- (esa);
+\draw[arr] (tgtin) -- (tgtemb);
+\draw[arr] (tgtemb) -- (dsa);
+\draw[arr] (decbox.north) -- (proj);
+\draw[arr] (proj) -- (out);
+% Encoder memory goes to the cross-attention of every decoder layer
+\coordinate (mcorner) at ([xshift=0.62cm]encbox.east |- en2);
+\draw[arr] (encbox.east |- en2) -- (mcorner) |- (dca.west);
+\node[font=\tiny, above, fill=white, inner sep=1pt] at (mcorner) {memory};
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,564 @@
+% !TeX program = xelatex
+% Biên dịch hai lần trong thư mục chứa main.tex.
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{fontspec}
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{\setmainfont{TeX Gyre Termes}}
+\IfFontExistsTF{Arial}{\setsansfont{Arial}}{\setsansfont{TeX Gyre Heros}}
+\IfFontExistsTF{Consolas}{\setmonofont{Consolas}[Scale=0.90]}{\setmonofont{Latin Modern Mono}[Scale=0.88]}
+\usepackage{amsmath,amssymb,graphicx,booktabs,array,tabularx,cite}
+\renewcommand{\figurename}{Hình}
+\renewcommand{\tablename}{Bảng}
+\renewcommand{\refname}{Tài liệu tham khảo}
+\renewcommand{\abstractname}{I. Tóm tắt}
+\renewcommand{\IEEEkeywordsname}{Từ khóa}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\R}{\mathbb{R}}
+\DeclareMathOperator{\MHA}{MHA}
+\DeclareMathOperator{\LN}{LN}
+\DeclareMathOperator{\FFN}{FFN}
+\DeclareMathOperator{\Drop}{Drop}
+\DeclareMathOperator{\soft}{softmax}
+\newcommand{\tabstyle}{\centering\footnotesize\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.13}}
+\newcommand{\srcurl}[2]{\special{pdf:bann << /Type /Annot /Subtype /Link /Border [0 0 0] /A << /S /URI /URI (#1) >> >>}#2\special{pdf:eann}}
+\setlength{\emergencystretch}{1.4em}
+\begin{document}
+\title{Sinh bộ ba tri thức từ văn bản bằng Transformer\\huấn luyện từ đầu trên WebNLG+ 2020}
+% Tên và thứ tự tác giả theo reports/example/main.tex.
+\author{\IEEEauthorblockN{Le Thanh Long \qquad Nguyen Minh Hung \qquad Nguyen Huu Tung \qquad Hoang Long Vu}
+\IEEEauthorblockA{Khoa Công nghệ Thông tin, Trường Đại học Công nghệ, Đại học Quốc gia Hà Nội}}
+\IEEEaftertitletext{\vspace{-0.8\baselineskip}\begin{minipage}{\textwidth}
+
+\begin{abstract}
+Xây dựng hệ thống Text-to-Knowledge Graph (Text2KG) nhằm tự động chuyển đổi văn bản tiếng Anh thành các bộ ba tri thức có cấu trúc (Subject, Predicate, Object) trên bộ dữ liệu WebNLG+ 2020, hướng đến nâng cao độ chính xác và tốc độ suy luận. Đề tài triển khai hai hướng tiếp cận chính.
+Với Transformer huấn luyện từ đầu, nhóm cải tiến kiến trúc bằng RoPE và Pre-LayerNorm, điều chỉnh lịch learning rate và tăng tốc suy luận bằng KV Cache và PLD-v2. Improved đạt Micro-F1 89,84\% trên tập validation và 29,10\% trên tập test, cao hơn 6,27 điểm phần trăm so với Base dùng Greedy Decoding trên tập test. Với độ dài đề xuất $\gamma=6$, PLD-v2 đạt 177,6 token/giây, nhanh gấp 1,82 lần Greedy có KV Cache trong cùng lượt đo. Hai chế độ sinh chuỗi token giống nhau trên cả 1.779 văn bản. Lỗi thường gặp là chọn sai quan hệ hoặc viết sai tên thực thể.
+
+Tinh chỉnh mô hình tiền huấn luyện (Pretrained LLM). --nhóm Tùng và Vũ viết thêm--
+\end{abstract}
+% Một bảng liên tục ngay sau Abstract và Keywords, trước hai cột nội dung.
+\begingroup
+\expandafter\def\csname @captype\endcsname{table}
+\centering
+\caption{Thuật ngữ và từ viết tắt}
+\label{tab:terms}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.01}
+\begin{tabularx}{\linewidth}{@{}l l >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Ký hiệu} & \textbf{Thuật ngữ tiếng Anh} & \textbf{Ý nghĩa trong bài}\\
+\midrule
+KG & Knowledge Graph & Biểu diễn thực thể bằng nút và quan hệ bằng cạnh có hướng.\\
+Text2KG & Text-to-Knowledge Graph & Xây dựng KG từ văn bản bằng cách trích xuất các bộ ba.\\
+S, P, O & Subject, Predicate, Object & Ba trường của một bộ ba (triple), chẳng hạn \code{Detroit | areaTotal | 370.03}.\\
+BPE & Byte Pair Encoding & Ghép các cặp ký hiệu thường đi liền nhau để tạo token.\\
+BOS / EOS & Beginning / End of Sequence & Đánh dấu điểm bắt đầu và kết thúc chuỗi.\\
+PAD / UNK & Padding / Unknown Token & PAD dùng để đệm chuỗi. UNK dành cho ký hiệu ngoài từ vựng.\\
+\midrule
+$E$ & Token Embedding & Vector biểu diễn một token, tra theo ID trong ma trận $E$.\\
+PE & Positional Embedding & Biểu diễn vị trí của token. Base dùng các hàm sin và cos cố định.\\
+RoPE & Rotary Position Embedding & Mã hóa vị trí bằng cách xoay từng cặp tọa độ của Query và Key.\\
+$Q,K,V$ & Query, Key, Value & Mức khớp giữa Query và Key quyết định trọng số của từng Value.\\
+MHA & Multi-Head Attention & Kết hợp kết quả từ nhiều attention head chạy song song.\\
+--- & Self-Attention & Mỗi token sử dụng thông tin từ các token trong cùng chuỗi.\\
+--- & Cross-Attention & Decoder tìm thông tin liên quan trong đầu ra của encoder.\\
+--- & Padding Mask & Chặn các vị trí PAD khi tính attention.\\
+--- & Causal Mask & Chặn các token ở vị trí tương lai trong decoder.\\
+FFN & Feed-Forward Network & Biến đổi vector tại từng vị trí bằng cùng một mạng.\\
+LN & Layer Normalization & Chuẩn hóa các đặc trưng của từng token.\\
+Post-LN / Pre-LN & Post-LayerNorm / Pre-LayerNorm & Áp dụng LN sau phép cộng residual hoặc trước mỗi sublayer.\\
+ReLU & Rectified Linear Unit & Hàm kích hoạt của FFN trong bản Base.\\
+GELU & Gaussian Error Linear Unit & Hàm kích hoạt thay ReLU trong các bản cải tiến.\\
+\midrule
+--- & Residual Connection & Cộng đầu vào của sublayer với kết quả biến đổi để giữ thông tin ban đầu.\\
+--- & Weight Tying & Dùng chung trọng số cho hai lớp embedding và lớp chiếu đầu ra.\\
+--- & Teacher Forcing & Dùng các token đúng trước đó để dự đoán token tiếp theo khi huấn luyện.\\
+CE & Cross-Entropy & Loss đo mức xác suất mô hình gán cho token đúng.\\
+--- & Draft Model & Mô hình nhỏ đề xuất token để mô hình chính kiểm tra.\\
+--- & Greedy Decoding & Chọn token có xác suất cao nhất ở từng bước.\\
+--- & Beam Search & Giữ nhiều chuỗi ứng viên và xếp hạng theo tổng log xác suất.\\
+--- & Speculative Decoding & Đề xuất nhiều token rồi dùng mô hình chính kiểm tra song song.\\
+KV Cache & Key-Value Cache & Lưu Key và Value để dùng lại ở các bước sinh tiếp theo.\\
+PLD & Prompt Lookup Decoding & Tìm đoạn trùng với phần cuối chuỗi đã sinh để đề xuất token tiếp theo.\\
+PLD-v2 & Prompt Lookup Decoding v2 & Biến thể của nhóm, có xét cách viết tên riêng và các mẫu lặp của WebNLG.\\
+\midrule
+--- & Hallucination & Mô hình sinh thông tin không có căn cứ trong văn bản nguồn.\\
+--- & Parse Error & Đầu ra rỗng hoặc chứa ít nhất một đoạn không đúng định dạng ba trường.\\
+--- & Triple Overlap Rate & Tỷ lệ bộ ba tham chiếu đã xuất hiện nguyên vẹn trong tập train.\\
+--- & Precision / Recall & Tỷ lệ dự đoán đúng / tỷ lệ bộ ba tham chiếu mà mô hình tìm được.\\
+F1 & F1-score & Trung bình điều hòa của Precision và Recall.\\
+Micro-F1 & Micro-averaged F1 & Tính F1 từ tổng số bộ ba đúng, dự đoán và tham chiếu trên toàn tập.\\
+Macro-F1 & Macro-averaged F1 & Tính F1 riêng cho từng văn bản rồi lấy trung bình.\\
+Exact & Exact-Set Accuracy & Tỷ lệ văn bản có tập bộ ba dự đoán trùng hoàn toàn với tập tham chiếu.\\
+\bottomrule
+\end{tabularx}\par
+\endgroup
+\end{minipage}\par}
+\maketitle
+\setcounter{section}{1}
+\clearpage
+
+\section{Introduction}
+\subsection{Bối cảnh}
+Phần lớn tri thức hiện nay được biểu diễn dưới dạng văn bản phi cấu trúc, gây khó khăn cho việc lưu trữ, truy vấn và suy luận tự động. Đồ thị tri thức (Knowledge Graph – KG) cho phép biểu diễn thông tin dưới dạng các thực thể và mối quan hệ có cấu trúc. Tuy nhiên, việc xây dựng đồ thị tri thức thủ công đòi hỏi nhiều thời gian, chi phí và khó mở rộng. Hơn thế nữa, đồ thị tri thức đã xây còn nhanh chóng lỗi thời khi dữ liệu thay đổi liên tục. Vì vậy, nghiên cứu tự động hóa Text-to-KG là một chủ đề quan trọng với ba hướng tiếp cận chính Pipeline truyền thống, Phân tích cú pháp / Open IE, LLM \& Ontology-driven / Agentic. Ngày nay với sự bùng nổ của LLM đã khiến bài toán chuyển dịch trọng tâm từ "có trích xuất được hay không" sang "làm sao kiểm soát ảo giác, tuân thủ lược đồ và tối ưu chi phí vận hành ở quy mô lớn".
+
+\subsection{Mục tiêu của bài toán}
+Đề tài tập trung giải quyết bài toán Text-to-Triples, trong đó mô hình nhận văn bản ngôn ngữ tự nhiên và tự động sinh ra tập hợp các bộ ba tri thức có dạng (Subject, Predicate, Object), tương ứng với chủ thể, quan hệ, đối tượng và một văn bản có thể có nhiều bộ ba để biểu diễn các mối quan hệ. Khi nhiều bộ ba chia sẻ chung các nút thực thể, chúng kết nối thành mạng lưới ngữ nghĩa thay vì các mệnh đề rời rạc, ví dụ như: chuỗi DA VINCI → painted → MONA LISA; MONA LISA → is in → LOUVRE; LOUVRE → is located in → PARIS cho phép suy ra mối liên hệ gián tiếp giữa tác giả  DA VINCI và thành phố PARIS dù hai thực thể không đứng cạnh nhau trong cùng một câu, song song với các cạnh phân loại (LOUVRE → is a → Museum; PARIS → is a → Place) và giá trị thuộc tính (DA VINCI → is born on → 15 - 4 - 1452). 
+
+Nhóm nghiên cứu triển khai và so sánh hai hướng tiếp cận gồm Transformer huấn luyện từ đầu và tinh chỉnh mô hình ngôn ngữ tiền huấn luyện, hướng đến nâng cao độ chính xác, khả năng tổng quát hóa và hiệu quả suy luận.
+
+\subsection{Ý nghĩa ứng dụng}
+Giá trị lớn nhất của Text-to-Triples không nằm ở bản thân danh sách bộ ba, mà ở việc mở khóa khả năng truy vấn, suy luận và giải thích trên dữ liệu văn bản lớn. Tạo nền tảng cho đồ thị tri thức nhằm áp dụng cho các ứng dụng như tìm kiếm ngữ nghĩa, hệ thống hỏi đáp, hệ thống khuyến nghị, kiểm chứng thông tin và tăng cường truy xuất tri thức cho mô hình ngôn ngữ lớn (GraphRAG).
+
+Ở góc độ triển khai thực tế, thách thức then chốt vẫn là bài toán đánh đổi chi phí – chất lượng: gọi LLM trích xuất bộ ba trên kho tài liệu doanh nghiệp lớn tốn nhiều token và độ trễ, trong khi dữ liệu luôn biến động. Vì thế, các kiến trúc thực dụng hiện nay thường ưu tiên kết hợp phân tích cú pháp nhẹ, kiểm tra ràng buộc ontology theo tầng và cơ chế cập nhật tăng dần thay vì xây lại toàn bộ đồ thị sau mỗi lần cập nhật tài liệu.
+
+\section{Related Work}
+\subsection{Từ Relation Extraction đến Text-to-Triples}
+Trong một pipeline điển hình, hệ thống nhận diện thực thể trước rồi xác định quan hệ giữa từng cặp. Nếu bỏ sót một thực thể ở bước đầu, hệ thống có thể mất tất cả các quan hệ gắn với thực thể đó. Các phương pháp Open Information Extraction như ReVerb~\cite{reverb} trích trực tiếp cụm từ diễn tả quan hệ. Để đưa kết quả vào KG có schema cố định, ta vẫn cần quy các cách diễn đạt tương đương về cùng một nhãn.
+
+Cách tiếp cận khác là sinh cả tập bộ ba dưới dạng một chuỗi. Zeng và cộng sự~\cite{copyre} kết hợp mô hình sinh chuỗi với Copy Mechanism để xử lý các bộ ba có chung thực thể. Mô hình có thể dùng lại tên một người trong nhiều quan hệ, nhưng cũng phải học cách viết tên, đặt dấu phân cách và kết thúc chuỗi.
+
+\subsection{Transformer và Autoregressive Decoding}
+Transformer của Vaswani và cộng sự~\cite{transformer} dùng Self-Attention để liên kết các vị trí trong chuỗi. Khi huấn luyện với Teacher Forcing, Causal Mask cho phép decoder tính song song các vị trí mà không nhìn thấy token cần dự đoán. Khi suy luận, mỗi bước lại phụ thuộc vào các token vừa sinh. Đặc điểm này gợi ý một cách tăng tốc cho Text-to-Triples. Nếu một tên riêng đã xuất hiện ở câu nguồn hoặc ở bộ ba trước, ta có thể đề xuất cả cụm để mô hình kiểm tra trong một lần.
+
+\section{Phương pháp}
+\subsection{Định nghĩa bài toán và định dạng đầu ra}
+Với văn bản tiếng Anh $x$, mô hình cần sinh tập bộ ba tham chiếu $T=\{(s_i,p_i,o_i)\}$. Nhóm biểu diễn tập này bằng một chuỗi duy nhất. Mỗi bộ ba có dạng \code{subject | predicate | object}. Các bộ ba được phân cách bằng dấu chấm phẩy (\code{ ; }). Tên thực thể tuân theo quy ước DBpedia của bộ dữ liệu, trong đó dấu gạch dưới thay cho khoảng trắng.
+
+\smallskip
+\noindent\textit{Đầu vào:} “Nie Haisheng, born on October 13, 1964, worked as a fighter pilot.”\\
+\textit{Đầu ra:} {\ttfamily\footnotesize Nie\_Haisheng | birthDate | 1964-10-13 ; Nie\_Haisheng | occupation | Fighter\_pilot}
+\smallskip
+
+Hai mô hình của nhóm dùng chung định dạng đầu ra, quy trình chuẩn hóa văn bản (Unicode NFC và chuẩn hóa khoảng trắng) và mã đánh giá. Vì vậy, có thể so sánh trực tiếp kết quả của hai mô hình.
+
+\subsection{Hướng tiếp cận 1: Transformer huấn luyện từ đầu}
+
+\subsubsection{Kiến trúc tổng thể}
+Hình~\ref{fig:arch} minh họa kiến trúc mô hình. Encoder đọc văn bản đầu vào một lần và biểu diễn văn bản thành một dãy vector gọi là \emph{encoder memory}. Decoder sinh chuỗi bộ ba lần lượt từng token. Ở mỗi bước, decoder dùng Masked Self-Attention để lấy thông tin từ các token đã sinh và Cross-Attention để truy xuất encoder memory. Nhóm tự cài đặt từng thành phần bằng PyTorch, từ Token Embedding, Positional Encoding, Scaled Dot-Product Attention, Multi-Head Attention và các mask đến Residual Connection, Layer Normalization, Feed-Forward Network và Output Layer. Nhóm không dùng \code{nn.Transformer} hay thư viện cung cấp sẵn các khối này.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=.97\columnwidth]{figures/architecture.pdf}
+\caption{Kiến trúc Transformer Encoder--Decoder do nhóm tự cài đặt. Baseline dùng Post-LN và Sinusoidal Positional Encoding. Phiên bản cải tiến đưa LayerNorm lên trước mỗi sub-layer (Pre-LN) và dùng RoPE bên trong Self-Attention thay cho phép cộng Positional Encoding ở đầu vào.}
+\label{fig:arch}
+\end{figure}
+
+\subsubsection{Token Embedding và Positional Embedding}
+Mỗi token ID được ánh xạ thành một vector học được rồi nhân với $\sqrt{d_{model}}$. Để Attention nhận biết thứ tự các từ, baseline cộng thêm Sinusoidal Positional Encoding cố định theo công thức của Vaswani và cộng sự~\cite{transformer}.
+\begin{equation}
+\begin{gathered}
+PE_{(pos,2i)} = \sin\!\left(\tfrac{pos}{10000^{2i/d}}\right),\\
+PE_{(pos,2i+1)} = \cos\!\left(\tfrac{pos}{10000^{2i/d}}\right).
+\end{gathered}
+\end{equation}
+
+\subsubsection{Scaled Dot-Product Attention và Multi-Head Attention}
+Attention cho phép mỗi vị trí tổng hợp thông tin từ các vị trí khác. Với Query $Q$, Key $K$ và Value $V$, đầu ra được tính theo công thức
+\begin{equation}
+\mathrm{Attention}(Q,K,V) = \mathrm{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}} + M\right)V ,
+\end{equation}
+trong đó mask $M$ nhận giá trị $-\infty$ tại các vị trí cần che. Phép chia cho $\sqrt{d_k}$ giữ cho tích vô hướng không quá lớn, tránh trường hợp Softmax cho gradient rất nhỏ. Multi-Head Attention chạy song song $h=8$ attention head. Mỗi head học các phép chiếu riêng nên có thể nhận diện một kiểu quan hệ khác nhau giữa các token.
+\begin{align}
+\mathrm{head}_j &= \mathrm{Attention}(QW^Q_j, KW^K_j, VW^V_j),\\
+\mathrm{MHA}(Q,K,V) &= \mathrm{Concat}(\mathrm{head}_1,\dots,\mathrm{head}_h)\,W^O ,
+\end{align}
+Ở đây, $d_k=d_{model}/h=64$. Mô hình dùng Attention ở ba vị trí. Trong Encoder Self-Attention, mỗi token đầu vào có thể tham chiếu các token của văn bản nguồn. Trong Masked Decoder Self-Attention, decoder sử dụng các token đích đã có ở bước dự đoán đó. Trong Cross-Attention, mỗi vị trí ở decoder truy xuất encoder memory.
+
+\subsubsection{Attention Masks}
+Nhóm sử dụng hai loại mask. Padding Mask che các token \code{PAD} được thêm vào để các chuỗi trong cùng batch có độ dài bằng nhau. Causal Mask che các vị trí tương lai trong decoder ($j>i$), tránh để mô hình nhìn thấy token cần dự đoán. Khi cần dùng cả hai, nhóm kết hợp chúng bằng phép OR logic.
+
+Hình~\ref{fig:masks} minh họa chuỗi đích $[\texttt{BOS},g_1,g_2,g_3,\texttt{PAD}]$. Khi dùng $g_1$ ở hàng $q_2$ để dự đoán $g_2$, decoder chỉ được tham chiếu \code{BOS} và $g_1$. Hàng tương ứng của mask cộng vào attention score là $(0,0,-\infty,-\infty,-\infty)$. Ở hàng cuối, Causal Mask cho phép nhìn lại cả chuỗi nhưng Padding Mask vẫn chặn khóa \code{PAD}. Trong Cross-Attention, decoder chỉ cần Padding Mask trên các khóa của câu nguồn.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=\columnwidth]{figures/attention-masks.pdf}
+\caption{Mặt nạ trong Decoder Self-Attention. Hàng $q_i$ là truy vấn, cột $k_j$ là khóa. Phép OR che một ô nếu đó là khóa \code{PAD} hoặc nằm ở tương lai ($j>i$).}
+\label{fig:masks}
+\end{figure}
+
+\subsubsection{Residual Connection, LayerNorm và Feed-Forward Network}
+Mỗi sub-layer đều có Residual Connection và LayerNorm. Baseline sử dụng Post-LN như trong kiến trúc gốc, với $y=\mathrm{LN}(x+\mathrm{Sublayer}(x))$. Trong mỗi lớp encoder và decoder, cùng một Feed-Forward Network (FFN) được áp dụng độc lập cho từng vị trí. Với $x$ là vector hàng của một token, FFN của baseline được tính theo công thức
+\begin{equation}
+\begin{aligned}
+h &= \mathrm{ReLU}(xW_1+b_1),\\
+\mathrm{FFN}(x) &= \mathrm{Dropout}(h)W_2+b_2.
+\end{aligned}
+\end{equation}
+Linear 1 mở rộng biểu diễn từ $d_{model}=512$ lên $d_{ff}=2048$ chiều, với $W_1\in\mathbb{R}^{512\times2048}$ và $b_1\in\mathbb{R}^{2048}$. Sau ReLU và Dropout, Linear 2 chiếu về 512 chiều, với $W_2\in\mathbb{R}^{2048\times512}$ và $b_2\in\mathbb{R}^{512}$. Nhờ đó, đầu ra có cùng kích thước với $x$ để thực hiện phép cộng trong Residual Connection. Phiên bản cải tiến thay ReLU bằng GELU.
+
+Với batch gồm $B$ chuỗi, mỗi chuỗi có $L$ vị trí sau padding, kích thước tensor qua từng layer của FFN như sau.
+\begin{center}
+{\footnotesize
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Layer (baseline) & Đầu vào & Đầu ra\\
+\midrule
+Linear 1 & $B\times L\times512$ & $B\times L\times2048$\\
+ReLU & $B\times L\times2048$ & $B\times L\times2048$\\
+Dropout ($p=0{,}1$) & $B\times L\times2048$ & $B\times L\times2048$\\
+Linear 2 & $B\times L\times2048$ & $B\times L\times512$\\
+\bottomrule
+\end{tabular}}
+\end{center}
+
+\subsubsection{Output Layer, huấn luyện và Decoding}
+Linear Layer cuối cùng biến mỗi vector đầu ra của decoder thành một điểm số cho từng token trong vocabulary. Softmax chuyển các điểm số này thành xác suất. Khi huấn luyện bằng Teacher Forcing, decoder nhận chuỗi đích đã dịch sang phải một vị trí, $[\texttt{BOS},g_1,\ldots,g_m]$, và dự đoán token kế tiếp ở từng vị trí, tương ứng với $[g_1,\ldots,g_m,\texttt{EOS}]$. Loss là Cross-Entropy trung bình trên tập vị trí $\mathcal{T}$ của các token đích sau khi loại Padding Token.
+\begin{equation}
+\mathcal{L}_{CE} = -\frac{1}{|\mathcal{T}|}\sum_{t\in\mathcal{T}} \log p_\theta(y_t \mid y_{<t}, x).
+\end{equation}
+Khi suy luận, mô hình bắt đầu bằng \code{BOS}, chọn token tiếp theo bằng Greedy Search hoặc Beam Search với beam size bằng 3, rồi nối token đó vào đầu ra. Quá trình lặp lại cho đến khi mô hình sinh \code{EOS}.
+
+\subsubsection{Tokenizer}
+Nhóm huấn luyện Byte-Level BPE Tokenizer~\cite{bpe} với vocabulary gồm 4.096 token. Dữ liệu để huấn luyện tokenizer chỉ gồm văn bản nguồn và chuỗi bộ ba trong tập train. Nhờ biểu diễn ở mức byte, tokenizer có thể mã hóa cả tên thực thể mới mà không cần dùng Unknown Token. Đặc điểm này quan trọng vì tập test chứa nhiều thực thể chưa xuất hiện trong tập train.
+
+Chẳng hạn, trong ví dụ ở đầu mục IV, tokenizer của baseline tách \code{Fighter\_pilot} thành bốn token theo thứ tự \code{F}, \code{ighter}, \code{\_} và \code{pilot}. Các token ID tương ứng là $[41,1922,66,1942]$. Khi giải mã dãy ID này, tokenizer khôi phục đúng chuỗi \code{Fighter\_pilot}, kể cả dấu gạch dưới theo quy ước DBpedia.
+
+\subsubsection{Cấu hình baseline}
+Baseline theo kiến trúc Transformer Base gốc, gồm 6 lớp encoder và 6 lớp decoder, với $d_{model}=512$, 8 attention head, $d_{ff}=2048$, Dropout bằng 0,1, ReLU, Post-LN và Sinusoidal Positional Encoding. Source Embedding, Target Embedding và Output Layer dùng chung một ma trận trọng số theo cơ chế Weight Tying~\cite{tying}. Mô hình có 46.235.648 tham số.
+
+\subsection{Các cải tiến cho Transformer tự cài đặt}
+Nhóm lấy Transformer Base ở Mục IV-B làm mốc (tầng~0). Năm tầng cải tiến được đánh giá qua hai đợt chạy trên Kaggle. Đợt~1 huấn luyện Improved và thử ba cách decoding đầu tiên. Đợt~2 mở rộng thử nghiệm với hai drafter mới. Bảng~\ref{tab:main} đối chiếu các cấu hình theo trình tự này.
+
+\subsubsection{Tầng 1. Điều chỉnh kiến trúc}
+Trong một câu có nhiều bộ ba, cùng một quan hệ có thể xuất hiện ở những vị trí tuyệt đối khác nhau. Để Self-Attention khai thác khoảng cách giữa các token, nhóm thay Sinusoidal Positional Encoding ở đầu vào bằng Rotary Position Embedding (RoPE)~\cite{rope}.
+
+Trong mỗi attention head, Query và Key có $d_k=64$ chiều. Gọi $x$ là một trong hai vector này trước khi xoay. Theo cách cài đặt của nhóm, RoPE ghép chiều $i$ ở nửa đầu với chiều $i+32$ ở nửa sau, với $i=0,\ldots,31$. Tại vị trí token $m$, góc xoay của cặp thứ $i$ là $\phi_{m,i}=m\,10000^{-2i/d_k}$. Hai tọa độ sau phép xoay được tính bằng
+\begin{equation}
+\begin{pmatrix}x'_i\\x'_{i+32}\end{pmatrix}
+=
+\begin{pmatrix}
+\cos\phi_{m,i} & -\sin\phi_{m,i}\\
+\sin\phi_{m,i} &  \cos\phi_{m,i}
+\end{pmatrix}
+\begin{pmatrix}x_i\\x_{i+32}\end{pmatrix}.
+\end{equation}
+Gọi $R_m$ là phép xoay cả 32 cặp tại vị trí $m$. Với Query $q$ ở vị trí $m$ và Key $k$ ở vị trí $n$, tích vô hướng sau khi xoay có dạng
+\begin{equation}
+(R_m q)^\top(R_n k)=q^\top R_{n-m}k.
+\end{equation}
+Thành phần vị trí trong attention score vì thế phụ thuộc vào $n-m$. Nhóm áp dụng RoPE trong Self-Attention của cả encoder và decoder. Với Cross-Attention, Query và Key nằm trên hai chuỗi khác nhau nên hiệu hai chỉ số không còn biểu thị khoảng cách trong cùng một chuỗi.
+
+Nhóm chuyển từ Post-LN sang Pre-LN~\cite{preln}, với $y=x+\mathrm{Sublayer}(\mathrm{LN}(x))$. Nhánh residual truyền trực tiếp $x$ sang lớp kế tiếp, tạo đường truyền gradient qua các lớp khi lan truyền ngược. Trong FFN, nhóm thay ReLU bằng GELU để chuyển tiếp trơn quanh giá trị 0. Cả Base và Improved đều dùng Weight Tying~\cite{tying}. Dùng chung ma trận $4096\times512$ giúp encoder, decoder và Output Layer học cùng một biểu diễn cho mỗi token ID.
+
+\subsubsection{Tầng 2. Ổn định quá trình huấn luyện}
+Nhóm dùng AdamW~\cite{loshchilov2019adamw} với weight decay bằng 0,01 để hạn chế trọng số tăng quá lớn. Trong 10\% số bước đầu, Linear Warmup nâng dần learning rate đến $3\times10^{-4}$ để các cập nhật ban đầu diễn ra từ từ. Sau đó, Cosine Decay hạ learning rate xuống 5\% giá trị đỉnh để mô hình tinh chỉnh trọng số ở cuối quá trình học. Gradient Clipping giới hạn chuẩn gradient ở 1,0, giảm ảnh hưởng của những batch có gradient lớn bất thường.
+
+Hình~\ref{fig:lr} cho thấy learning rate đạt đỉnh giữa epoch 1 và 2, rồi giảm còn $1{,}5\times10^{-5}$ ở cuối epoch 15.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=\columnwidth]{figures/learning-rate.pdf}
+\caption{Lịch learning rate của Improved. Đường liền biểu diễn lịch theo bước tối ưu. Các điểm đánh dấu giá trị ghi trong nhật ký cuối mỗi epoch.}
+\label{fig:lr}
+\end{figure}
+
+Để hạn chế việc mô hình quá tự tin vào một token đích, nhóm áp dụng Label Smoothing~\cite{szegedy2016rethinking} khi train. Với $\epsilon=0{,}1$, loss tại mỗi vị trí đích là
+\begin{equation}
+\mathcal L_{\rm LS}=(1-\epsilon)(-\log p_y)
++\frac{\epsilon}{|V|}\sum_{v\in V}(-\log p_v).
+\end{equation}
+Ở đây, $p_y$ là xác suất của token đúng và $p_v$ là xác suất của token $v$ trong vocabulary $V$. Các thay đổi ở tầng~1 và tầng~2 được huấn luyện cùng nhau để tạo checkpoint Improved dùng trong đợt~1. Điểm thực nghiệm phản ánh tác động chung của cấu hình này.
+
+\subsubsection{Tầng 3. Tái sử dụng Key và Value bằng KV Cache}
+Trong Greedy Decoding, sau mỗi bước sinh chỉ có một token mới, còn tiền tố đã sinh và encoder memory đều giữ nguyên. Nhóm lưu Key và Value của tiền tố trong Self-Attention để bước kế tiếp chỉ cần chiếu token mới. Với Cross-Attention, mỗi lớp decoder chiếu encoder memory một lần rồi dùng lại kết quả. Khi nối token vào cache, nhóm tính vị trí RoPE từ độ dài tiền tố đã lưu. Khi kiểm tra nhiều token cùng lúc, Causal Mask cũng dịch theo độ dài này để mỗi token chỉ thấy những vị trí hợp lệ.
+
+\subsubsection{Tầng 4. Từ Prompt Lookup đến hai drafter mới}
+KV Cache giảm chi phí mỗi bước, nhưng Greedy Decoding vẫn cần một lần chạy mô hình chính cho mỗi token. Với Speculative Decoding~\cite{spec,chen2023accelerating}, một drafter đề xuất tối đa $\gamma$ token. Mô hình chính kiểm tra cả đoạn trong một forward pass, giữ tiền tố khớp với lựa chọn greedy của mình và tự chọn token kế tiếp. Nếu gặp token sai, decoder cắt phần tương ứng khỏi Self-Attention cache trước khi tiếp tục. Nhờ vậy, có thể chấp nhận nhiều token sau một lần kiểm tra mà vẫn giữ chuỗi đầu ra của Greedy Decoding.
+
+Ở \emph{đợt 1}, nhóm thử Prompt Lookup Decoding (PLD)~\cite{pld}. PLD tìm lại đoạn cuối của chuỗi vừa sinh trong văn bản nguồn rồi đề xuất các token đứng ngay sau đoạn khớp. Cách này tận dụng việc tên thực thể thường xuất hiện trong cả câu nguồn lẫn bộ ba. Tuy nhiên, tên có khoảng trắng trong câu nguồn thường mang dấu gạch dưới trong chuỗi đích. Ở $\gamma=4$, mô hình chỉ chấp nhận 17,9\% số token do PLD đề xuất.
+
+Ở \emph{đợt 2}, nhóm thử hai hướng từ kết quả trên. \emph{PLD-v2} tìm thêm trên bản sao câu nguồn đã đổi khoảng trắng thành dấu gạch dưới và ưu tiên đề xuất lại Subject vừa sinh, vì nhiều bộ ba cùng mô tả một thực thể. Khi chỉ khớp một token, PLD-v2 đề xuất một token để hạn chế chi phí kiểm tra nhầm. Khi khớp từ hai token trở lên, drafter có thể đề xuất đủ $\gamma$ token. Nếu không có đoạn khớp, nó tra bảng $n$-gram xây từ chuỗi đích của tập train để đề xuất các mẫu quen thuộc như \code{ | birthDate | }~\cite{he2024rest,oliaro2024suffix}. Hướng thứ hai dùng một \emph{Draft Model} gồm hai lớp, $d_{model}=128$, để học cách đề xuất cả những đoạn không xuất hiện trong câu nguồn. Draft Model dùng tokenizer của Improved để mỗi token ID mang cùng ý nghĩa khi đề xuất và khi kiểm tra.
+
+\subsubsection{Tầng 5. Đo tốc độ và xác định lỗi trên tập test}
+Ở đợt~2, nhóm chạy năm chế độ trên cùng checkpoint Improved và cùng 1.779 văn bản. Với mỗi chế độ, nhóm chạy thử ba mẫu để GPU khởi động, sau đó đồng bộ CUDA trước và sau khi đo. Cách đo này tính cả thời gian GPU thực thi. Nhóm đối chiếu toàn bộ chuỗi token ID với Greedy Decoding để kiểm tra tính tương đương của đầu ra. Phân tích lỗi tiếp theo cho thấy Improved có 123 văn bản sai định dạng và 351 văn bản chứa bộ ba dư theo bộ chấm.
+
+\section{Thực nghiệm và kết quả}
+\subsection{Dữ liệu và quy trình đánh giá}\label{sec:data}
+Chúng tôi sử dụng phần tiếng Anh của WebNLG+ 2020 do GEM cung cấp~\cite{gem}. Mỗi dòng dữ liệu gốc chứa một câu trong trường \code{target} và các bộ ba tương ứng trong trường \code{input}. Để huấn luyện theo chiều Text-to-Triples, chúng tôi dùng câu làm đầu vào và chuỗi bộ ba làm nhãn. Văn bản được chuẩn hóa theo Unicode NFC, gộp khoảng trắng liên tiếp và giữ nguyên dấu câu trong các giá trị. Bảng~\ref{tab:data} thống kê dữ liệu sau khi loại bộ ba trùng trong từng văn bản.
+\begin{table}[t]
+\tabstyle
+\caption{Phân bố dữ liệu WebNLG+ tiếng Anh}
+\label{tab:data}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+Thống kê & Train & Validation & Test\\
+\midrule
+Văn bản & 35.426 & 1.667 & 1.779\\
+Số domain & 16 & 16 & 19\\
+Số bộ ba (tính theo lượt) & 104.799 & 4.841 & 5.639\\
+Văn bản có 1 bộ ba & 7.686 & 403 & 369\\
+Văn bản có 2 bộ ba & 6.948 & 313 & 349\\
+Văn bản có $\geq 3$ bộ ba & 20.792 & 951 & 1.061\\
+Triple Overlap Rate & --- & 99,19\% & 36,62\%\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+Triple Overlap Rate được tính theo số lần xuất hiện của bộ ba trong tập đang xét. Một bộ ba được tính là đã gặp nếu cả Subject, Predicate và Object cùng khớp với một bộ ba trong tập train, dù câu mô tả khác nhau. Trên tập test, 2.065 trong 5.639 lượt bộ ba thỏa điều kiện này.
+
+Ở cấp văn bản, 813 mẫu test (45,70\%) thuộc ba domain mới là \emph{Film}, \emph{MusicalWork} và \emph{Scientist}. Nếu xét riêng Predicate, có 528 mẫu (29,68\%) chứa ít nhất một quan hệ chưa xuất hiện trong tập train. Một văn bản có thể thuộc cả hai nhóm.
+
+\subsubsection{Micro-F1, Macro-F1 và Exact-Set Accuracy}
+Gọi $G_i$ và $\widehat G_i$ lần lượt là tập bộ ba tham chiếu và tập dự đoán hợp lệ của văn bản $i$. Khi so khớp, chúng tôi phân biệt chữ hoa và chữ thường, chỉ bỏ khoảng trắng ở hai đầu mỗi trường. Đặt $c_i=|G_i\cap\widehat G_i|$, $n_i=|G_i|$ và $m_i=|\widehat G_i|$. Với $N$ văn bản, ba chỉ số được tính như sau.
+\begin{equation}
+\begin{aligned}
+ F_{\rm micro}&=\frac{2\sum_i c_i}{\sum_i(m_i+n_i)},\\
+ F_{\rm macro}&=\frac1N\sum_i\frac{2c_i}{m_i+n_i},\\
+ {\rm Exact}&=\frac1N\sum_i\mathbf1[\widehat G_i=G_i].
+\end{aligned}
+\end{equation}
+Chúng tôi ghi nhận Parse Error khi đầu ra rỗng hoặc có ít nhất một đoạn sai định dạng. Ví dụ, nếu một chuỗi chứa hai bộ ba hợp lệ và một đoạn thiếu trường, bộ chấm vẫn tính điểm cho hai bộ ba hợp lệ. Vì thế, một văn bản có thể vừa khớp toàn bộ tập tham chiếu vừa có Parse Error.
+
+\subsection{Thiết lập thực nghiệm}
+\begin{table}[t]
+\tabstyle
+\caption{Cấu hình Base và Improved với cùng random seed 42}
+\label{tab:setup}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lll@{}}
+\toprule
+Thành phần & Base & Improved\\
+\midrule
+Encoder / Decoder & 6 / 6 lớp & 6 / 6 lớp\\
+$d$, số head, $d_{\rm ff}$ & 512, 8, 2.048 & 512, 8, 2.048\\
+Vocab size / Max length & 4.096 / 512 & 4.096 / 512\\
+Positional Embedding & Sin/cos & RoPE\\
+LayerNorm / Activation & Post-LN, ReLU & Pre-LN, GELU\\
+Weight Tying & Có & Có\\
+Dropout & 0,10 & 0,10\\
+Optimizer & Adam & AdamW\\
+Learning rate & $10^{-4}$ cố định & Đỉnh $3\times10^{-4}$\\
+Warmup / Decay & Không & 10\% / cosine\\
+Label Smoothing & 0 & 0,1\\
+Gradient Clipping & Không & 1,0\\
+Weight decay & 0 & 0,01\\
+Batch size / Epochs & 16 / 10 & 64 / 15\\
+Epoch tốt nhất & 10 & 13\\
+Số tham số & 46.235.648 & 46.241.792\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=.97\textwidth]{figures/loss-plot.pdf}
+\caption{Training Loss và Validation Loss theo epoch. Trục tung dùng thang logarit. Khi huấn luyện, chỉ Base dùng Cross-Entropy không kèm Label Smoothing. Khi đánh giá trên tập validation, cả Base và Improved đều tắt Label Smoothing. Base kết thúc huấn luyện ở epoch 10.}
+\label{fig:loss}
+\end{figure*}
+
+Bảng~\ref{tab:setup} so sánh Transformer Base với phiên bản cải tiến chính (Improved). Cả Adam và AdamW đều dùng $(\beta_1,\beta_2)=(0{,}9,0{,}98)$ và $\varepsilon=10^{-9}$. Với mỗi mô hình, chúng tôi chọn checkpoint có Validation Loss thấp nhất. Cả hai phiên bản đều dùng Weight Tying. Improved có thêm $4d+4096=6144$ tham số từ hai LayerNorm cuối và bias của Output Layer.
+
+Base chạy trên Tesla T4 ở Colab với batch size 8 khi đánh giá và giới hạn 512 token mới. Improved chạy trên Kaggle với CUDA và xử lý từng mẫu. Mã đánh giá hiện đặt giới hạn mặc định là 128 token mới, nhưng log không lưu giá trị thực tế của từng đợt. Vì vậy, các điểm số phản ánh kết quả của từng cấu hình đã chạy. Khi so sánh tốc độ, chúng tôi lấy mốc trên cùng checkpoint và trong cùng lượt đo.
+
+\subsection{Training Loss và Validation Loss}
+Trong Hình~\ref{fig:loss}, Validation Loss của Base giảm từ 0,9419 xuống 0,1235 sau 10 epoch. Improved đạt mức thấp nhất là 0,1120 ở epoch 13 rồi tăng nhẹ lên 0,1129 ở epoch 15.
+
+Validation Loss đo xác suất của từng token khi mô hình đã biết các token đúng trước đó. Micro-F1 đo số bộ ba khớp cả ba trường khi mô hình tự sinh toàn bộ chuỗi.
+
+\subsection{Chất lượng trích xuất}
+\begin{table*}[!t]
+\tabstyle
+\caption{So sánh Transformer Base và các cải tiến qua hai đợt chạy trên 1.779 văn bản test. Bốn chỉ số chất lượng và tỷ lệ chấp nhận token đề xuất $\alpha$ tính theo \%.}
+\label{tab:main}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}l l rrrr rrrr@{}}
+\toprule
+Mô hình & Decoding & Micro-F1 & Macro-F1 & Exact-Set & Parse Error & ms/mẫu & token/s & $\alpha$ & Speedup\\
+\midrule
+Base & Greedy & 22,83 & 19,05 & 4,33 & 2,30 & --- & --- & --- & ---\\
+Base & Beam Search ($k=3$) & 23,43 & 19,51 & 4,38 & \textbf{0,39} & --- & --- & --- & ---\\
+\midrule
+\multicolumn{10}{@{}l}{\emph{Đợt 1. Improved và ba chế độ decoding đầu tiên ($\gamma=4$)}}\\
+Improved & Greedy & \textbf{29,39} & \textbf{24,02} & \textbf{9,84} & 6,30 & 571,73 & 86,5 & --- & 1,00$\times$\\
+Improved & Greedy + KV Cache & \textbf{29,39} & \textbf{24,02} & \textbf{9,84} & 6,30 & 514,58 & 96,1 & --- & 1,11$\times$\\
+Improved & PLD & \textbf{29,39} & \textbf{24,02} & \textbf{9,84} & 6,30 & 430,39 & 114,9 & 17,9 & \textbf{1,33}$\boldsymbol{\times}$\\
+\midrule
+\multicolumn{10}{@{}l}{\emph{Đợt 2. So sánh năm chế độ trên cùng checkpoint ($\gamma=4$)}}\\
+Improved & Greedy & 29,10 & 23,89 & 9,78 & 6,91 & 579,58 & 85,0 & --- & 1,00$\times$\\
+Improved & Greedy + KV Cache & 29,10 & 23,89 & 9,78 & 6,91 & 500,47 & 98,5 & --- & 1,16$\times$\\
+Improved & PLD & 29,10 & 23,89 & 9,78 & 6,91 & 407,25 & 121,0 & 17,8 & 1,42$\times$\\
+Improved & PLD-v2 & 29,10 & 23,89 & 9,78 & 6,91 & 291,98 & 168,8 & \textbf{37,7} & \textbf{1,98}$\boldsymbol{\times}$\\
+Improved & Draft Model & 29,10 & 23,89 & 9,78 & 6,91 & 534,98 & 92,1 & \textbf{37,7} & 1,08$\times$\\
+\midrule
+\multicolumn{10}{@{}l}{\emph{Đợt 2. Tăng độ dài đề xuất ($\gamma=6$)}}\\
+Improved & Greedy + KV Cache & 29,10 & 23,89 & 9,78 & 6,91 & 504,70 & 97,6 & --- & 1,00$\times$\\
+Improved & PLD-v2 & 29,10 & 23,89 & 9,78 & 6,91 & \textbf{277,42} & \textbf{177,6} & 31,3 & \textbf{1,82}$\boldsymbol{\times}$\\
+Improved & Draft Model & 29,10 & 23,89 & 9,78 & 6,91 & 612,94 & 80,4 & 29,3 & 0,82$\times$\\
+\bottomrule
+\end{tabular*}
+\par\smallskip\raggedright\scriptsize Chữ đậm đánh dấu giá trị tốt nhất của từng cột, kể cả các giá trị bằng nhau ở độ chính xác hiển thị. Parse Error và ms/mẫu càng thấp càng tốt. Các chỉ số còn lại càng cao càng tốt. Riêng Speedup được so trong từng nhóm đo. Speedup là tỷ số giữa thời gian ở dòng đầu mỗi nhóm và thời gian của dòng đang xét. Base được đo theo batch trên phần cứng khác, nên bảng chỉ trình bày các chỉ số chất lượng của Base. Trong mỗi nhóm của hai đợt Kaggle, mọi chế độ đều sinh cùng chuỗi token ID trên cả 1.779 mẫu.
+\end{table*}
+Ở đợt 1, Improved đạt Micro-F1 29,39\%. Đợt 2 mở rộng thử nghiệm lên năm phương pháp decoding và ghi nhận 29,10\%. Chúng tôi chọn đợt 2 để phân tích theo số bộ ba và loại lỗi vì đợt này có thống kê chi tiết. Dữ liệu hiện có chưa giải thích được chênh lệch 0,29 điểm giữa hai đợt.
+
+So với Base dùng Greedy Decoding, Improved ở đợt 2 tăng 6,27 điểm phần trăm Micro-F1 và 5,45 điểm phần trăm Exact (Bảng~\ref{tab:main}). Tuy nhiên, tỷ lệ Parse Error cũng tăng từ 2,30\% lên 6,91\%. Riêng với Base, chuyển từ Greedy Decoding sang Beam Search giảm số văn bản sai định dạng từ 41 xuống 7, trong khi số văn bản khớp toàn bộ chỉ tăng từ 77 lên 78.
+
+\begin{table}[t]
+\tabstyle
+\caption{Micro-F1 (\%) trên toàn tập validation và trên từng nhóm văn bản của tập test theo số bộ ba tham chiếu}
+\label{tab:buckets}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+ & Validation & \multicolumn{3}{c}{Test}\\
+\cmidrule(lr){3-5}
+Mô hình & Tất cả & 1 & 2 & $\geq3$\\
+\midrule
+Base, Greedy & --- & 2,18 & 19,92 & 25,20\\
+Base, Beam 3 & --- & 2,21 & 20,56 & 25,85\\
+Improved, đợt 2 & \textbf{89,84} & \textbf{4,30} & \textbf{24,48} & \textbf{32,09}\\
+\bottomrule
+\end{tabular*}
+\par\smallskip\raggedright\scriptsize Với Base, log chỉ ghi Validation Loss nên không có Micro-F1 trên tập validation.
+\end{table}
+
+Nhóm từ ba bộ ba trở lên chiếm 4.572 trong 5.639 bộ ba tham chiếu trên tập test. Improved đạt Micro-F1 32,09\% ở nhóm này, trong khi nhóm một bộ ba chỉ đạt 4,30\% (Bảng~\ref{tab:buckets}). Hình~\ref{fig:quality} đối chiếu từng nhóm với tập validation.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=\columnwidth]{figures/validation-test.pdf}
+\caption{Micro-F1 của Improved ở đợt 2 theo số bộ ba tham chiếu. Validation gồm các domain đã gặp. Tập test gồm cả domain đã gặp và domain mới.}
+\label{fig:quality}
+\end{figure}
+
+\subsection{Tốc độ sinh và chi phí suy luận}
+
+\begin{table*}[!t]
+\tabstyle
+\caption{Đầu ra nguyên văn trên tập test. Số mẫu là phần cuối của ID {\normalfont\ttfamily web\_nlg\_en-test-}. Base dùng Greedy Decoding. Kết quả Improved lấy từ đợt 2.}
+\label{tab:examples}
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Mẫu 2} & \textit{MotorSport Vision is located in the city of Fawkham.}\\
+Tham chiếu & \code{MotorSport\_Vision | city | Fawkham}\\
+Base & \code{Sportpark\_International\_Airport | owner | Firoust\_Mal}\\
+Improved & \code{Motor\_Friedkham | city | Visayor,\_F.C.}\\
+\midrule
+\textbf{Mẫu 71} & \textit{The total area of the city of Detroit is 370.03 square kilometers.}\\
+Tham chiếu & \code{Detroit | areaTotal | 370.03}\\
+Base & \code{(29075)\_1950\_DA | density | 3.5 (kilograms)}\\
+Improved & \code{Detroit | areaTotal | 37.03 (square kilometres)}\\
+\midrule
+\textbf{Mẫu 844} & \textit{The 12 cylinder ALCO RS-3 is 17068.8 millimetres long.}\\
+Tham chiếu & \code{ALCO\_RS-3 | cylinderCount | 12 ; ALCO\_RS-3 | length | 17068.8 (millimetres)}\\
+Base & \code{ALCO\_RS-3 | length | 17068.8 (millimetres)}\\
+\midrule
+\textbf{Mẫu 746} & \textit{Abraham A. Ribicoff was born and raised in the US.}\\
+Tham chiếu & \code{Abraham\_A.\_Ribicoff | birthPlace | United\_States ; Abraham\_A.\_Ribicoff | nationality | United\_States}\\
+Base & \code{Abraham\_A.\_Ribicoff | nationality | United\_States ; Abraham\_A.\_Ribicoff | birthPlace | United\_States}\\
+\bottomrule
+\end{tabularx}
+\end{table*}
+Ở đợt~1, KV Cache giảm thời gian từ 571,73 xuống 514,58 ms/mẫu. Khi bổ sung PLD, thời gian còn 430,39 ms/mẫu, nhanh gấp 1,33 lần Greedy trong cùng lượt đo (Bảng~\ref{tab:main}).
+
+Với $\gamma=4$, PLD-v2 và Draft Model đều có tỷ lệ chấp nhận 37,7\%. Tuy vậy, PLD-v2 chỉ cần 291,98 ms/mẫu, trong khi Draft Model cần 534,98 ms/mẫu vì phải tự sinh chuỗi đề xuất. Khi tăng $\gamma$ lên 6, Draft Model còn chậm hơn Greedy Decoding dùng KV Cache.
+
+Với Improved, PLD-v2 ở $\gamma=6$ nhanh gấp $1{,}82$ lần Greedy có KV Cache trong cùng lượt đo. Con số $2{,}09$ lần dùng một mốc khác, lấy thời gian Greedy không dùng KV Cache từ lượt $\gamma=4$ chia cho thời gian PLD-v2 từ lượt $\gamma=6$ ($579{,}58/277{,}42$).
+
+Hình~\ref{fig:speed} dùng chung mốc Greedy 579,58 ms/mẫu để so sánh các cấu hình của đợt~2. Bảng~\ref{tab:main} ghi thêm speedup theo mốc riêng của từng lượt đo.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=\columnwidth]{figures/decoding-speed.pdf}
+\caption{Thông lượng và hệ số tăng tốc trên 1.779 văn bản test. Hệ số tăng tốc bằng 579,58 ms chia cho thời gian mỗi mẫu của cấu hình tương ứng. Các cấu hình ở $\gamma=6$ dùng mốc Greedy từ lượt $\gamma=4$.}
+\label{fig:speed}
+\end{figure}
+
+\subsection{Phân tích một số dự đoán}
+
+Ở mẫu 2 trong Bảng~\ref{tab:examples}, Improved chọn đúng quan hệ \code{city} nhưng viết sai cả tên tổ chức lẫn địa danh. Ở mẫu 71, Improved nhận ra \code{Detroit} và \code{areaTotal} nhưng viết \code{37.03} thay cho \code{370.03} và thêm đơn vị đo. Cả hai đầu ra đều có đủ ba trường nhưng không khớp bộ ba tham chiếu.
+
+Ở mẫu 844, Base trích xuất đúng chiều dài nhưng bỏ sót số xi lanh. Với một bộ ba dự đoán đúng trên hai bộ ba tham chiếu, Precision bằng 1, Recall bằng $1/2$ và F1 bằng $2/3$, còn Exact bằng 0. Ở mẫu 746, Base sinh đủ hai bộ ba theo thứ tự ngược với nhãn nên Exact vẫn bằng 1.
+
+\section{Thảo luận và phân tích lỗi}
+\subsection{Khả năng khái quát hóa trên domain mới}
+Improved đạt Micro-F1 89,84\% và Exact 68,33\% trên tập validation. Trên tập test, hai chỉ số này giảm xuống 29,10\% và 9,78\%. Chênh lệch 60,74 điểm phần trăm Micro-F1 cần được xem xét cùng với Triple Overlap Rate ở Bảng~\ref{tab:data}. Gần như toàn bộ các bộ ba trong tập validation đã xuất hiện ở tập train, trong khi tỷ lệ này ở tập test chỉ hơn một phần ba. Vì vậy, điểm validation cao chưa cho biết mô hình xử lý các bộ ba mới tốt đến đâu.
+
+Khi chấm lại đầu ra của Base theo domain, chúng tôi nhận thấy Greedy Decoding đạt Micro-F1 39,45\% trên 966 văn bản thuộc domain đã gặp và chỉ 0,45\% trên 813 văn bản thuộc domain mới. Với Beam Search, hai con số tương ứng là 40,60\% và 0,37\%. Việc giữ thêm chuỗi ứng viên không thu hẹp được khoảng cách này.
+
+Trong 528 văn bản có Predicate mới, không văn bản nào được Improved dự đoán đúng toàn bộ ở đợt 2. Dù Exact bằng 0, những bộ ba đúng trong các văn bản này vẫn đóng góp vào Micro-F1.
+
+\subsection{Số lượng bộ ba và hiện tượng Overlapping Triples}
+Với nhóm một bộ ba, Improved đạt Micro-F1 82,93\% trên tập validation nhưng chỉ đạt 4,30\% trên tập test. Khi chỉ có một bộ ba tham chiếu, sai một trường cũng khiến văn bản không còn bộ ba nào khớp. Với nhiều bộ ba, mô hình vẫn có thể trích xuất đúng một phần. Chẳng hạn, nhóm từ ba bộ ba trở lên đạt Micro-F1 32,09\% nhưng Exact chỉ đạt 8,95\%, thấp hơn mức 18,05\% của nhóm hai bộ ba.
+
+Để phân tích Overlapping Triples, chúng tôi dùng tệp dự đoán đầy đủ của Base. Trong 349 văn bản có hai bộ ba, Greedy Decoding đạt Micro-F1 24,21\% trên 265 văn bản có chung Subject và 6,82\% trên 84 văn bản có hai Subject khác nhau. Khi Subject lặp lại, mô hình có thể dùng lại định danh vừa sinh.
+
+Trường hợp khó hơn là cùng một cặp Subject và Object có nhiều Predicate. Trong 125 văn bản có cấu trúc này, Base dùng Greedy Decoding chỉ đạt Micro-F1 5,79\% và Exact 1,60\%. Mẫu 746 là một trong hai văn bản được dự đoán đúng toàn bộ. Vì các nhóm cũng khác nhau về domain và từ vựng, chưa thể quy chênh lệch điểm số cho riêng cấu trúc của đồ thị.
+
+\subsection{Sai Predicate, sai thực thể và Hallucination}
+\begin{table}[t]
+\tabstyle
+\caption{Số văn bản trong tập test theo loại lỗi. Một văn bản có thể thuộc nhiều nhóm. Base dùng Greedy Decoding.}
+\label{tab:errors}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrr@{}}
+\toprule
+Loại lỗi & Base & Improved\\
+\midrule
+Sai Predicate & 1.535 & 1.216\\
+Sai thực thể/giá trị & 382 & 744\\
+Thiếu bộ ba & 389 & 483\\
+Thừa bộ ba & 541 & 351\\
+Parse Error & 41 & 123\\
+\bottomrule
+\end{tabular*}
+\end{table}
+Bảng~\ref{tab:errors} sử dụng cùng một quy tắc phân loại cho Base và Improved. Khi mô hình sinh một bộ ba sai thay cho bộ ba tham chiếu, chúng tôi kiểm tra xem Predicate cần tìm có xuất hiện trong dự đoán hay không. Nếu không có, bộ chấm ghi nhận lỗi Predicate. Nếu có, bộ chấm kiểm tra tiếp Subject và Object sau khi chuẩn hóa cách viết. Do thứ tự kiểm tra này, một mô hình thường xuyên chọn sai Predicate có thể ghi nhận ít lỗi thực thể. Vì vậy, không thể kết luận Base sao chép tên tốt hơn chỉ vì có ít lỗi thực thể hơn.
+
+Chúng tôi xác định thiếu hay thừa bằng cách so sánh số bộ ba hợp lệ với số bộ ba tham chiếu. Sinh thừa là một dấu hiệu của Hallucination, nhưng mô hình vẫn có thể bịa thông tin ngay cả khi sinh đúng số lượng. Chẳng hạn, ở mẫu 2, Base đề cập đến một sân bay và chủ sở hữu dù câu nguồn chỉ nói về vị trí của MotorSport Vision.
+
+\subsection{Parse Error và giới hạn của Exact Match}
+Ở mẫu 224, câu “Death on a Factory Farm was released by HBO.” cho biết kênh phát sóng. So sánh hai chuỗi dưới đây cho thấy vì sao bộ chấm loại dự đoán của Base.
+\par\smallskip
+{\raggedright\footnotesize
+\textit{Tham chiếu}\par
+\code{Death\_on\_a\_Factory\_Farm | broadcastedBy | HBO}\par
+\textit{Dự đoán của Base}\par
+\code{Ferencváleh\_Rouleau | propeanutomobile}\par}
+\smallskip
+Dự đoán chỉ có hai trường nên không tạo thành bộ ba hợp lệ. Ở mẫu 71, Improved lại sinh đủ ba trường nhưng viết sai giá trị và thêm đơn vị đo. Cả hai dự đoán đều không khớp nhãn, song chỉ mẫu 224 mắc Parse Error.
+
+Để phân biệt lỗi về giá trị với lỗi về cách viết, có thể đánh giá riêng các trường số sau khi quy đổi về cùng đơn vị. Trong bài này, chúng tôi giữ nguyên quy tắc Exact Match cho mọi mô hình để các kết quả có thể so sánh với nhau.
+
+
+
+\subsection{Hạn chế của thực nghiệm}
+Transformer được huấn luyện từ đầu nên các vector biểu diễn token (embedding) chỉ được học từ 35.426 cặp văn bản và chuỗi bộ ba trong tập train. Với một tên riêng lần đầu xuất hiện ở tập test, BPE vẫn mã hóa được tên đó thành các token. Khó khăn nằm ở việc nhận ra những token nào hợp thành tên, xác định thực thể đóng vai trò chủ thể hay đối tượng và sinh đúng định danh trong bộ ba. Mẫu 2 ở Bảng~\ref{tab:examples} minh họa lỗi ở bước này: Improved chọn đúng quan hệ \code{city} nhưng viết sai cả tên tổ chức \emph{MotorSport Vision} lẫn địa danh \emph{Fawkham}.
+
+Với một quan hệ chưa từng xuất hiện trong tập train, mô hình thiếu ví dụ ghép cách diễn đạt trong câu nguồn với nhãn Predicate tương ứng. Ngay cả khi nhận diện đúng hai thực thể, decoder vẫn có thể gán cho chúng một quan hệ quen thuộc. Trong 528 văn bản test chứa ít nhất một Predicate mới, Improved không khôi phục đúng toàn bộ tập bộ ba của văn bản nào. Kết quả này phản ánh độ khó của nhóm mẫu. Phép đo Exact-Set tính trên cả văn bản nên chưa tách được lỗi chọn quan hệ khỏi lỗi sinh tên thực thể.
+
+Thiết kế thực nghiệm cũng giới hạn cách diễn giải kết quả. Nhóm chỉ dùng một hạt giống ngẫu nhiên nên chưa ước lượng được mức dao động giữa các lần huấn luyện. Ngoài ra, từ Base sang Improved, kiến trúc, lịch learning rate, batch size và số epoch cùng thay đổi. Vì vậy, mức tăng Micro-F1 đo được phản ánh tác động chung của cả cấu hình.
+
+
+\section{Kết luận}
+Trên tập test của WebNLG+ 2020, Improved ở đợt đối chiếu chính đạt Micro-F1 29,10\%, tăng 6,27 điểm phần trăm so với Base dùng Greedy Decoding. Hình~\ref{fig:quality} cho thấy chênh lệch lớn nhất giữa validation và test ở nhóm một bộ ba (82,93\% và 4,30\%).
+
+Trên cùng checkpoint Improved ở $\gamma=6$, PLD-v2 giảm thời gian trung bình từ 504,70 xuống 277,42 ms/mẫu so với Greedy có KV Cache và giữ nguyên chuỗi token trên cả 1.779 mẫu.
+
+\begin{thebibliography}{12}
+\bibitem{webnlg} T. Castro Ferreira \emph{et al.}, \srcurl{https://aclanthology.org/2020.webnlg-1.7/}{“The 2020 bilingual, bi-directional WebNLG+ shared task: Overview and evaluation results (WebNLG+ 2020),”} in \emph{Proc. WebNLG+}, 2020.
+\bibitem{reverb} A. Fader, S. Soderland, and O. Etzioni, \srcurl{https://aclanthology.org/D11-1142/}{“Identifying relations for open information extraction,”} in \emph{Proc. EMNLP}, 2011.
+\bibitem{copyre} X. Zeng, D. Zeng, S. He, K. Liu, and J. Zhao, \srcurl{https://aclanthology.org/P18-1047/}{“Extracting relational facts by an end-to-end neural model with copy mechanism,”} in \emph{Proc. ACL}, 2018.
+\bibitem{transformer} A. Vaswani \emph{et al.}, \srcurl{https://arxiv.org/pdf/1706.03762}{“Attention is all you need,”} in \emph{NeurIPS}, 2017.
+\bibitem{bpe} R. Sennrich, B. Haddow, and A. Birch, \srcurl{https://aclanthology.org/P16-1162/}{“Neural machine translation of rare words with subword units,”} in \emph{Proc. ACL}, 2016.
+\bibitem{tying} O. Press and L. Wolf, \srcurl{https://aclanthology.org/E17-2025/}{“Using the output embedding to improve language models,”} in \emph{Proc. EACL}, 2017.
+\bibitem{rope} J. Su \emph{et al.}, \srcurl{https://arxiv.org/abs/2104.09864}{“RoFormer: Enhanced Transformer with rotary position embedding,”} \emph{Neurocomputing}, vol. 568, 2024.
+\bibitem{preln} R. Xiong \emph{et al.}, \srcurl{https://proceedings.mlr.press/v119/xiong20b.html}{“On layer normalization in the Transformer architecture,”} in \emph{Proc. ICML}, 2020.
+\bibitem{spec} Y. Leviathan, M. Kalman, and Y. Matias, \srcurl{https://proceedings.mlr.press/v202/leviathan23a.html}{“Fast inference from Transformers via speculative decoding,”} in \emph{Proc. ICML}, 2023.
+\bibitem{pld} A. Saxena, \srcurl{https://github.com/apoorvumang/prompt-lookup-decoding}{“Prompt lookup decoding,”} GitHub, 2023.
+\bibitem{gem} S. Gehrmann \emph{et al.}, \srcurl{https://aclanthology.org/2021.gem-1.10/}{“The GEM benchmark: Natural language generation, its evaluation and metrics,”} in \emph{Proc. GEM}, 2021.
+\bibitem{loshchilov2019adamw}
+I.~Loshchilov and F.~Hutter, ``Decoupled weight decay regularization,'' in
+\emph{Int.\ Conf.\ on Learning Representations (ICLR)}, 2019.
+\bibitem{szegedy2016rethinking}
+C.~Szegedy, V.~Vanhoucke, S.~Ioffe, J.~Shlens, and Z.~Wojna, ``Rethinking the
+Inception architecture for computer vision,'' in \emph{Proc.\ CVPR}, 2016.
+\bibitem{chen2023accelerating}
+C.~Chen, S.~Borgeaud, G.~Irving, J.-B.~Lespiau, L.~Sifre, and J.~Jumper,
+``Accelerating large language model decoding with speculative sampling,''
+\emph{arXiv:2302.01318}, 2023.
+\bibitem{he2024rest}
+Z.~He, Z.~Zhong, T.~Cai, J.~D.~Lee, and D.~He, ``REST: Retrieval-based
+speculative decoding,'' in \emph{Proc.\ NAACL}, 2024.
+\bibitem{oliaro2024suffix}
+G.~Oliaro, Z.~Jia, D.~Campos, and A.~Qiao, ``SuffixDecoding: A model-free
+approach to speeding up large language model inference,''
+\emph{arXiv:2411.04975}, 2024.
+\end{thebibliography}
+\end{document}

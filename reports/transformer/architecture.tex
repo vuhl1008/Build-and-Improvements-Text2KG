@@ -1,0 +1,51 @@
+\documentclass[tikz,border=2pt]{standalone}
+\input{style-fig}
+\begin{document}
+\begin{tikzpicture}
+\draw[shell] (-2.13,2.39) rectangle (2.13,8.26);
+\draw[shell] (3.38,2.39) rectangle (7.64,11.22);
+\foreach \x/\side/\intro/\attxt/\name/\top in {
+0/-1/{Source tokens}/{Self-Attention\\Padding Mask}/{Encoder}/8.26,
+5.51/1/{Target tokens (shifted right)}/{Masked Self-Attention\\Causal + Padding Mask}/{Decoder}/11.22}{
+\begin{scope}[shift={(\x,0)}]
+\node[lab] (ids) at (0,0) {\intro};
+\node[embedding,font=\sffamily\footnotesize] (emb) at (0,.91) {Token Embedding $\times\sqrt d$};
+\node[sum] (a) at (0,1.94) {$+$};
+\node[lab,anchor=east] at (-.89,1.94) {Sinusoidal\\PE};
+\draw[arrow] (ids)--(emb);\draw[arrow] (emb)--(a);
+\draw[arrow] (-.86,1.94)--(a.west);
+\node[att,font=\sffamily\footnotesize] (att) at (0,3.35) {\attxt};
+\draw[arrow] (a)--(att);
+\foreach \q in {-.85,.85}{\draw[arrow] (0,2.64) -| (\q,2.89);}
+\node[sum] (s) at (0,4.32) {$+$};
+\draw[arrow] (att)--(s);
+\draw[arrow] (0,2.56)--({1.89*\side},2.56) |- (s);
+\node[ln] (n) at (0,5.03) {LayerNorm};
+\draw[arrow] (s)--(n);
+\pgfmathsetmacro{\base}{\top-2.11}
+\node[linear,font=\sffamily\footnotesize] (ff) at (0,\base) {Feed-Forward Network};
+\node[sum] (s2) at (0,{\base+.86}) {$+$};
+\node[ln] (n2) at (0,{\base+1.63}) {LayerNorm};
+\draw[arrow] (ff)--(s2);\draw[arrow] (s2)--(n2);
+\draw[arrow] (0,{\base-.64})--({1.89*\side},{\base-.64}) |- (s2);
+\draw[arrow] (0,{\base-.84})--(ff.south);
+\node[lab,anchor=south west] at (-2.1,{\top+.03}) {\textbf{\name} $\times 6$};
+\end{scope}}
+\node[att] (ca) at (5.51,6.30) {Cross-Attention};
+\node[sum] (cs) at (5.51,7.22) {$+$};
+\node[ln] (cn) at (5.51,7.99) {LayerNorm};
+\draw[arrow] (ca)--(cs);\draw[arrow] (cs)--(cn);
+\draw[arrow] (5.51,5.305)--(5.51,5.5)-|(6.39,6.025);
+\draw[arrow] (5.51,5.42)--(7.4,5.42)|-(cs);
+\node[lab] at (6.68,5.77) {$Q$};
+\draw[line] (0,8.055)--(0,8.91)--(2.71,8.91)--(2.71,5.70)--(5.32,5.70);
+\draw[arrow] (4.49,5.70)--(4.49,6.025);
+\draw[arrow] (5.32,5.70)--(5.32,6.025);
+\node[lab,anchor=south] at (1.31,8.96) {Memory $M$};
+\node[lab] at (4.22,5.86) {$K$};\node[lab] at (5.05,5.86) {$V$};
+\node[linear] (out) at (5.51,12.13) {Linear + Softmax};
+\draw[arrow] (5.51,11.015)--(out);
+\node[lab] (pred) at (5.51,13.00) {Next-token probabilities};
+\draw[arrow] (out)--(pred);
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,24 @@
+% XeLaTeX, invoked from the directory containing main.tex
+\usepackage{fontspec}
+\IfFontExistsTF{Arial}{\setsansfont{Arial}}{\setsansfont{TeX Gyre Heros}}
+\usetikzlibrary{arrows.meta,calc}
+\definecolor{emb}{HTML}{F8CECC}
+\definecolor{embline}{HTML}{B85450}
+\definecolor{attention}{HTML}{FFE6CC}
+\definecolor{attline}{HTML}{D79B00}
+\definecolor{norm}{HTML}{FFF2CC}
+\definecolor{normline}{HTML}{D6B656}
+\definecolor{lin}{HTML}{DAE8FC}
+\definecolor{linline}{HTML}{6C8EBF}
+\tikzset{
+every picture/.style={font=\sffamily\small,line width=.65pt,>=Stealth},
+box/.style={draw,align=center,rounded corners=2pt,minimum width=3.25cm,minimum height=.55cm,inner sep=2pt},
+embedding/.style={box,fill=emb,draw=embline},
+att/.style={box,fill=attention,draw=attline},
+ln/.style={box,fill=norm,draw=normline},
+linear/.style={box,fill=lin,draw=linline},
+arrow/.style={-{Stealth[length=1.95mm,width=1.55mm]},line width=.95pt},
+line/.style={line width=.95pt},
+shell/.style={draw=black!60,line width=1.15pt,rounded corners=12pt,fill=black!4},
+sum/.style={circle,draw,fill=white,inner sep=0pt,minimum size=.39cm,font=\large},
+lab/.style={font=\sffamily\footnotesize,align=center,inner sep=1.5pt}}

@@ -1,0 +1,18 @@
+\documentclass[tikz,border=2pt]{standalone}
+\input{style-fig}
+\begin{document}
+\begin{tikzpicture}
+\node[linear] (p) at (0,0) {Output distribution $p_t$};
+\node[ln] (g) at (0,-1.12) {Generation gate $g_t$};
+\node[embedding] (l) at (-2.54,-2.34) {Generation\\$p_{\rm vocab}$};
+\node[embedding] (r) at (2.54,-2.34) {Copy\\$p_{\rm copy}$};
+\node[linear] (ll) at (-2.54,-3.69) {Linear + Softmax};
+\node[att] (rr) at (2.54,-3.69) {Mix heads and sum\\by source token ID};
+\node[lab] (e) at (-2.54,-4.74) {Decoder state $h_t$};
+\node[lab] (f) at (2.54,-4.74) {Last-layer Cross-Attention};
+\foreach \i/\j in {g/p,ll/l,rr/r,e/ll,f/rr}{\draw[arrow] (\i)--(\j);}
+\draw[arrow] (l.north) |- (g.west);\draw[arrow] (r.north) |- (g.east);
+\node[lab] at (-3.06,-1.4) {$g_t$};
+\node[lab] at (3.13,-1.4) {$1-g_t$};
+\end{tikzpicture}
+\end{document}

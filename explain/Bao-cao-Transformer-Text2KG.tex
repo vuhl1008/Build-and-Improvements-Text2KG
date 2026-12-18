@@ -1,0 +1,477 @@
+% Biên dịch bằng XeLaTeX. Định nghĩa \FiguresOnly để xuất bộ hình theo từng trang.
+\ifdefined\FiguresOnly
+  \documentclass[11pt,tikz,border=3mm]{standalone}
+\else
+  \documentclass[11pt,a4paper]{article}
+  \usepackage[margin=19mm,top=16mm,bottom=16mm]{geometry}
+  \newcommand{\href}[2]{\special{pdf:bann << /Type /Annot /Subtype /Link /Border [0 0 0] /A << /S /URI /URI (#1) >> >>}{\color{blue}#2}\special{pdf:eann}}
+\fi
+\usepackage{fontspec,amsmath,amssymb,xcolor,tikz,booktabs,array}
+\usetikzlibrary{arrows.meta}
+\setmainfont{Cambria}
+\setsansfont{Calibri}
+\setmonofont{Consolas}[Scale=0.90]
+\pagestyle{empty}
+\setlength\parindent{0pt}
+\setlength\parskip{4pt}
+\setlength\abovedisplayskip{5pt}
+\setlength\belowdisplayskip{5pt}
+\setlength\abovedisplayshortskip{4pt}
+\setlength\belowdisplayshortskip{4pt}
+\setlength\emergencystretch{1.5em}
+\definecolor{ink}{HTML}{172D45}
+\definecolor{sea}{HTML}{006E65}
+\definecolor{mint}{HTML}{E1F5EF}
+\definecolor{blue}{HTML}{2756A0}
+\definecolor{ice}{HTML}{E9F0FD}
+\definecolor{rust}{HTML}{9B4710}
+\definecolor{sand}{HTML}{FFF0D9}
+\definecolor{slate}{HTML}{485F74}
+\definecolor{mist}{HTML}{F0F4F8}
+
+\newcommand{\topline}[1]{{\sffamily\small\color{sea}\bfseries TEXT2KG\quad / \quad TRANSFORMER-BASE\hfill #1\par}\smallskip}
+\newcommand{\hd}[1]{\par{\sffamily\fontsize{16}{18}\selectfont\bfseries\color{ink}#1\par}\nopagebreak}
+\newcommand{\lead}[1]{\textbf{\color{sea}#1.}\enspace}
+\newcommand{\foot}[2]{\par\vfill{\sffamily\color{slate}\hrule height .4pt\vspace{4pt}\small #1\hfill\textbf{#2\enspace / \enspace 07}\par}\newpage}
+\newcommand{\fig}[3]{\par\smallskip{\centering #2\par}{\small\sffamily\color{slate}\textbf{\color{sea}Hình #1.}\enspace#3\par}\smallskip}
+\newcommand{\eq}[1]{\begin{equation}#1\end{equation}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\dr}{\operatorname{Drop}}
+\newcommand{\mha}{\operatorname{MHA}}
+\newcommand{\att}{\operatorname{Att}}
+\newcommand{\ff}{\operatorname{FFN}}
+\newcommand{\an}{\operatorname{AN}}
+\newcommand{\sm}{\operatorname{softmax}}
+\newcommand{\lnorm}{\operatorname{LN}}
+\newcommand{\relu}{\operatorname{ReLU}}
+\newcommand{\pad}{\mathrm{PAD}}
+\tikzset{dia/.style={x=1cm,y=-1cm,font=\small\sffamily,text=ink,>=Stealth},
+ flow/.style={-{Stealth[length=2mm]},draw=slate,line width=.75pt,rounded corners=2pt},
+ item/.style={align=center,minimum height=.94cm,rounded corners=3pt,fill=mist,inner sep=4pt},
+ et/.style={item,fill=mint},dt/.style={item,fill=ice},xt/.style={item,fill=sand},
+ tag/.style={font=\sffamily\small\bfseries,text=sea,inner sep=1pt},
+ skipline/.style={flow,draw=rust}}
+\newcommand{\overview}{%
+\begin{tikzpicture}[x=1cm,y=-1cm, font=\sffamily\small, text=ink,
+  arr/.style={-{Stealth[length=2.1mm,width=1.6mm]},draw=slate,thick,rounded corners=2pt},
+  box/.style={rounded corners=3pt,align=center,minimum width=5.5cm,minimum height=.9cm,inner sep=2pt},
+  inp/.style={box,fill=mist},
+  enc/.style={box,fill=mint},
+  dec/.style={box,fill=ice},
+  norm/.style={box,fill=white,draw=slate!50,minimum height=.56cm,font=\sffamily\small\bfseries},
+  mem/.style={box,fill=sand,text=rust},
+  lbl/.style={font=\sffamily\small\bfseries,inner sep=1pt},
+  jump/.style={arr,thin,draw=slate!85}]
+\path[use as bounding box] (0,0) rectangle (16,14.9);
+\filldraw[fill=mint!28,draw=sea!55,rounded corners=6pt] (.15,3.15) rectangle (7.15,8.58);
+\filldraw[fill=ice!35,draw=blue!55,rounded corners=6pt] (8.85,3.15) rectangle (15.85,10.92);
+\node[lbl,sea] at (1.77,3.58) {ENCODER\quad $\times\,6$};
+\node[lbl,blue] at (10.47,3.58) {DECODER\quad $\times\,6$};
+\node[inp] (src) at (3.65,.60) {\textbf{Câu nguồn} \\ $[\mathrm{BOS}],\, x_1,\ldots,x_n,\,[\mathrm{EOS}]$};
+\node[inp] (tgt) at (12.35,.60) {\textbf{Chuỗi đích dịch phải} \\ $[\mathrm{BOS}],\, y_1,\ldots,y_{T-1}$};
+\node[enc] (ex) at (3.65,2.02) {\textbf{Nhúng token nguồn} \\ $\dr(\sqrt{512}\,E[x]+PE)$};
+\node[dec] (ey) at (12.35,2.02) {\textbf{Nhúng token đích} \\ $\dr(\sqrt{512}\,E[u]+PE)$};
+\draw[arr] (src)--(ex);
+\draw[arr] (tgt)--(ey);
+\node[enc] (esa) at (3.65,4.71) {\textbf{Tự chú ý đa đầu} \\ Che PAD nguồn};
+\node[dec] (dsa) at (12.35,4.71) {\textbf{Tự chú ý đa đầu có mặt nạ} \\ Che PAD đích và các vị trí tương lai};
+\node[norm] (ea) at (3.65,5.82) {Cộng \& chuẩn hóa};
+\node[norm] (da) at (12.35,5.82) {Cộng \& chuẩn hóa};
+\node[enc] (eff) at (3.65,7.02) {\textbf{Mạng truyền thẳng với ReLU} \\ $512\rightarrow 2\,048\rightarrow 512$};
+\node[dec] (cross) at (12.35,7.02) {\textbf{Chú ý chéo đa đầu} \\ $Q$ từ decoder, $K,V$ từ encoder};
+\node[norm] (eb) at (3.65,8.13) {Cộng \& chuẩn hóa};
+\node[norm] (db) at (12.35,8.13) {Cộng \& chuẩn hóa};
+\node[dec] (dff) at (12.35,9.33) {\textbf{Mạng truyền thẳng với ReLU} \\ $512\rightarrow 2\,048\rightarrow 512$};
+\node[norm] (dc) at (12.35,10.44) {Cộng \& chuẩn hóa};
+\node[mem] (m) at (3.65,9.65) {\textbf{Bộ nhớ sau 6 lớp encoder} \\ $M\in\mathbb R^{B\times S\times 512}$};
+\draw[arr] (ex) -- (esa);
+\draw[arr] (ey) -- (dsa);
+\foreach \a/\b in {esa/ea,ea/eff,eff/eb,eb/m,dsa/da,da/cross,cross/db,db/dff,dff/dc}
+  \draw[arr] (\a) -- (\b);
+\foreach \pos/\to in {4.03/ea,6.33/eb}{
+  \fill[slate] (3.65,\pos) circle (1.15pt);
+  \draw[jump] (3.65,\pos) -- (.51,\pos) |- (\to.west);}
+\foreach \pos/\to in {4.03/da,6.33/db,8.64/dc}{
+  \fill[slate] (12.35,\pos) circle (1.15pt);
+  \draw[jump] (12.35,\pos) -- (15.49,\pos) |- (\to.east);}
+\draw[arr,draw=rust,very thick] (m.east) -- (7.97,9.65) |- (cross.west);
+\node[lbl,text=rust] at (8.29,6.66) {$K,V$};
+\node[dec] (proj) at (12.35,11.98) {\textbf{Chiếu lên từ vựng} \\ $Z=D^{(6)}E^\top\;\in\mathbb R^{B\times T\times 4096}$};
+\node[box,fill=ink,text=white] (out) at (12.35,13.58) {\textbf{Softmax và chọn token} \\ Lặp tới EOS hoặc giới hạn độ dài};
+\draw[arr] (dc)--(proj);
+\draw[arr] (proj)--(out);
+\node[anchor=north west,text width=6.55cm,align=left,inner sep=0pt] at (.28,10.50)
+  {\textbf{\color{rust}Đường truyền bộ nhớ}\\
+   Cả 6 lớp decoder đều đọc cùng $M$. Mỗi lớp chiếu $K,V$ bằng trọng số riêng và che PAD nguồn.\\[7pt]
+   \textbf{Nhánh tắt, cộng \& chuẩn hóa}\\
+   Đường vòng mang đầu vào $a$ đến phép cộng. Với đầu ra lớp con $f(a)$, khối tính\\[3pt]
+   $\operatorname{LayerNorm}\!\left(a+\dr(f(a))\right)$.};
+\node[font=\sffamily\small,text=slate] at (8,14.67)
+  {Hai nhánh đầu vào và phép chiếu đầu ra dùng chung ma trận $E$. Các lớp trong mỗi nhánh có trọng số riêng.};
+\end{tikzpicture}}
+
+\newcommand{\positions}{%
+\begin{tikzpicture}[dia]
+\node[et,minimum width=2.15cm] (in) at (1.2,.55) {\textbf{Token} \\ ID $u_p$};
+\node[et,minimum width=2.75cm] (lookup) at (4.32,.55) {\textbf{Tra cứu} \\ $E[u_p]\in\R^{512}$};
+\node[et,minimum width=2.2cm] (mult) at (7.48,.55) {\textbf{Nhân} \\ $\sqrt{512}$};
+\node[xt,minimum width=2.6cm] (pe) at (7.3,1.99) {\textbf{Vị trí $p$} \\ $PE_p\in\R^{512}$};
+\node[circle,draw=slate,inner sep=3pt] (add) at (9.67,.55) {$+$};
+\node[dt,minimum width=2.1cm] (dr) at (11.87,.55) {\textbf{Dropout}\\ $0{,}1$};
+\node[dt,minimum width=2.5cm] (result) at (14.8,.55) {\textbf{Đầu vào lớp 1}\\ $512$ chiều};
+\foreach \a/\b in {in/lookup,lookup/mult,mult/add,add/dr,dr/result}{\draw[flow] (\a)--(\b);}
+\draw[skipline] (pe.east) -| (add.south);
+\foreach \off/\k/\fr in {0/0/1,8.55/128/0.01}{
+\begin{scope}[shift={(\off,0)}]
+\node[tag,anchor=west] at (.18,2.98) {Cặp chiều $i=\k$};
+\draw[slate!55,->] (.42,4.2)--(7.28,4.2) node[right] {$p$};
+\draw[slate!55] (.42,3.37)--(.42,5.04);
+\foreach \y/\v in {3.46/1,4.94/-1}{\node[font=\sffamily\scriptsize] at (.06,\y) {$\v$};}
+\foreach \p in {0,4,8,12,16}{\node[font=\sffamily\scriptsize] at ({.42+.4*\p},5.24) {$\p$};}
+\draw[sea,thick] plot[domain=0:16,samples=140] ({.42+.4*\x},{4.2-.74*sin(deg(\x*\fr))});
+\draw[blue,thick,dashed] plot[domain=0:16,samples=140] ({.42+.4*\x},{4.2-.74*cos(deg(\x*\fr))});
+\end{scope}}
+\draw[sea,thick] (10.2,1.98)--(10.92,1.98) node[right] {sin};
+\draw[blue,thick,dashed] (12.47,1.98)--(13.19,1.98) node[right] {cos};
+\end{tikzpicture}}
+\newcommand{\onedot}{%
+\begin{tikzpicture}[dia]
+\node[et,minimum width=2.6cm] (qk) at (1.35,.65) {\textbf{Điểm thô}\\$QK^\top$};
+\node[dt,minimum width=2.7cm] (score) at (4.78,.65) {\textbf{Chia cho 8}\\$QK^\top/8$};
+\node[xt,minimum width=2.65cm] (mask) at (8.11,.65) {\textbf{Cộng mặt nạ}\\$+\mathcal M$};
+\node[dt,minimum width=2.65cm] (prob) at (11.43,.65) {\textbf{Softmax}\\theo hàng};
+\node[et,minimum width=2.65cm] (w) at (14.83,.65) {\textbf{Tổng có trọng số}\\$P V$};
+\foreach \a/\b in {qk/score,score/mask,mask/prob,prob/w}{\draw[flow] (\a)--(\b);}
+\foreach \xx/\t in {1.35/{(8,0,16)},4.78/{(1,0,2)},8.11/{(1,0,-\infty)},11.43/{(0{,}731\enspace 0{,}269\enspace 0)},14.83/{0{,}731v_1+0{,}269v_2}}
+{\node[font=\small] at (\xx,1.74) {$\t$};}
+\end{tikzpicture}}
+\newcommand{\headsfig}{%
+\begin{tikzpicture}[dia]
+\node[et,minimum width=2.1cm] (src) at (1.13,1.9) {\textbf{Đầu vào}\\ $A,C$};
+\foreach \idx/\y in {1/.6,2/1.9,8/3.55}{
+\node[dt,minimum width=3.3cm] (p\idx) at (4.85,\y) {\textbf{Chiếu đầu \idx}\\ $Q_{\idx},K_{\idx},V_{\idx}$};
+\node[et,minimum width=2.65cm] (a\idx) at (8.52,\y) {\textbf{Chú ý}\\ $L_q\times64$};
+\draw[flow] (src.east) -- (2.67,1.9) |- (p\idx.west);
+\draw[flow] (p\idx) -- (a\idx);}
+\node at (4.85,2.68) {$\vdots$};\node at (8.52,2.68) {$\vdots$};
+\node[xt,minimum width=2.25cm,minimum height=3.97cm] (conc) at (11.78,2.07) {\textbf{Ghép 8 đầu}\\[4pt] $8\times64$\\ $=512$};
+\foreach \idx in {1,2,8}{\draw[flow] (a\idx.east) -- (a\idx.east -| conc.west);}
+\node[dt,minimum width=2.54cm] (out) at (14.77,2.07) {\textbf{Chiếu đầu ra}\\ $W^O,b^O$\\ $L_q\times512$};
+\draw[flow] (conc)--(out);
+\end{tikzpicture}}
+\newcommand{\masksfig}{%
+\begin{tikzpicture}[dia]
+\foreach \dx/\name/\kind in {0/{Che PAD}/1,5.66/{Che tương lai}/2,11.32/{Kết hợp bằng OR}/3}{
+\begin{scope}[shift={(\dx,0)}]
+\node[tag] at (2.36,.15) {\name};
+\foreach \j in {1,...,5}{
+\node[font=\sffamily\scriptsize] at ({.28+.74*\j},.71) {\ifnum\j=5 PAD\else $k_{\j}$\fi};
+\foreach \i in {1,...,5}{
+\pgfmathtruncatemacro{\hide}{((\kind!=2)&&(\j==5))||((\kind!=1)&&(\j>\i))}
+\ifnum\hide=1 \def\bg{ink}\def\fg{white}\def\sym{\times}\else
+\def\bg{mint}\def\fg{sea}\def\sym{\cdot}\fi
+\node[fill=\bg,text=\fg,minimum width=.69cm,minimum height=.49cm,inner sep=0pt] at ({.28+.74*\j},{.74+.54*\i}) {$\sym$};
+}}
+\foreach \i in {1,...,5}{\node[font=\sffamily\scriptsize] at (.26,{.74+.54*\i}) {$q_{\i}$};}
+\end{scope}}
+\node[font=\sffamily\small] at (8,4.23) {$\color{sea}\bullet$ \enspace Được phép chú ý \qquad $\times$ \enspace Bị che \qquad Hàng là truy vấn $q_i$, cột là khóa $k_j$.};
+\end{tikzpicture}}
+
+\newcommand{\residfig}{%
+\begin{tikzpicture}[dia]
+\foreach \off/\label/\z in {0/{Post-LN của bản cơ sở}/0,8.46/{Pre-LN của bản cải tiến}/1}{
+\begin{scope}[shift={(\off,0)}]
+\node[tag] at (3.76,.16) {\label};
+\node (xin) at (.24,1.56) {$X$};
+\ifnum\z=0
+\node[et,minimum height=.72cm] (fn) at (1.85,1.56) {Lớp con};
+\node[dt,minimum height=.72cm] (do) at (3.61,1.56) {Dropout};
+\node[circle,draw=rust,inner sep=2pt] (plus) at (5.06,1.56) {$+$};
+\node[xt,minimum height=.72cm] (ln) at (6.13,1.56) {LN};
+\node (y) at (7.31,1.56) {$Y$};
+\draw[flow] (xin)--(fn);\draw[flow] (plus)--(ln);\draw[flow] (ln)--(y);
+\else
+\node[xt,minimum height=.72cm] (ln) at (1.49,1.56) {LN};
+\node[et,minimum height=.72cm] (fn) at (2.98,1.56) {Lớp con};
+\node[dt,minimum height=.72cm] (do) at (4.72,1.56) {Dropout};
+\node[circle,draw=rust,inner sep=2pt] (plus) at (6.16,1.56) {$+$};
+\node (y) at (7.31,1.56) {$Y$};
+\draw[flow] (xin)--(ln);\draw[flow] (ln)--(fn);\draw[flow] (plus)--(y);
+\fi
+\draw[flow] (fn)--(do);\draw[flow] (do)--(plus);
+\draw[skipline] (.77,1.56) -- (.77,.76) -| (plus.north);
+\fill[rust] (.77,1.56) circle (1.1pt);
+\end{scope}}
+\end{tikzpicture}}
+\newcommand{\fffig}{%
+\begin{tikzpicture}[dia]
+\node[et] (i) at (.96,.81) {\textbf{Đầu vào}\\512};
+\node[dt,minimum width=2.45cm] (lone) at (3.65,.81) {\textbf{Tuyến tính 1}\\$512\to2\,048$};
+\node[xt,minimum width=2.06cm] (relu) at (6.58,.81) {\textbf{ReLU}\\$\max(0,z)$};
+\node[dt,minimum width=2.07cm] (d) at (9.32,.81) {\textbf{Dropout}\\$0{,}1$};
+\node[dt,minimum width=2.45cm] (ltwo) at (12.27,.81) {\textbf{Tuyến tính 2}\\$2\,048\to512$};
+\node[et] (o) at (15.01,.81) {\textbf{Đầu ra}\\512};
+\foreach \a/\b in {i/lone,lone/relu,relu/d,d/ltwo,ltwo/o}{\draw[flow] (\a)--(\b);}
+\end{tikzpicture}}
+\newcommand{\forcingfig}{%
+\begin{tikzpicture}[dia]
+\node[tag,anchor=west] at (0,.1) {Bước $t$};
+\node[tag,anchor=west] at (0,1) {Đầu vào};
+\node[tag,anchor=west] at (0,2.67) {Nhãn};
+\foreach \t/\tin/\tout in {1/BOS/Aarhus,2/Aarhus/{\_},3/{\_}/Airport,4/Airport/{|},5/{|}/location,6/location/{|},7/{|}/Tirstrup,8/Tirstrup/EOS}{
+\pgfmathsetmacro{\xx}{1.39+1.72*\t}
+\node at (\xx,.1) {$\t$};
+\ifnum\t<6 \def\ic{mint}\else\def\ic{mist}\fi
+\ifnum\t=5 \def\oc{sand}\else\def\oc{ice}\fi
+\node[item,minimum height=.72cm,minimum width=1.62cm,fill=\ic,font=\ttfamily\small] (i\t) at (\xx,1) {\tin};
+\node[item,minimum height=.72cm,minimum width=1.62cm,fill=\oc,font=\ttfamily\small] (o\t) at (\xx,2.67) {\tout};
+\draw[flow] (i\t)--(o\t);}
+\draw[thick,sea] (2.31,.5)--(10.8,.5);
+\draw[thick,rust,dashed] (10.86,.44)--(10.86,1.58);
+\node[text=sea,font=\sffamily\small] at (6.54,3.57) {Ở bước 5, decoder nhận tiền tố đến dấu gạch đứng đầu tiên.};
+\node[text=rust,font=\sffamily\small\bfseries] at (13.56,3.57) {Nhãn có ID 461.};
+\end{tikzpicture}}
+\newcommand{\decodefig}{%
+\begin{tikzpicture}[dia]
+\node[et] (bos) at (.72,.67) {\textbf{BOS}};
+\node[dt,minimum width=2.8cm] (d) at (3.44,.67) {\textbf{Decoder}\\Tiền tố và $M$};
+\node[dt,minimum width=2.72cm] (p) at (6.82,.67) {\textbf{Chiếu và softmax}\\4.096 xác suất};
+\node[xt,minimum width=2.8cm] (g) at (10.24,.67) {\textbf{Chọn và nối token}\\Greedy hoặc beam};
+\node[et,minimum width=3.45cm] (e) at (14.1,.67) {\textbf{Trả chuỗi bộ ba}\\EOS hoặc đủ 512 bước};
+\foreach \a/\b in {bos/d,d/p,p/g,g/e}{\draw[flow] (\a)--(\b);}
+\draw[skipline] (g.south) -- (10.24,1.91) -| (d.south);
+\node[fill=white,text=rust,inner sep=2pt] at (6.84,1.91) {Tiếp tục với tiền tố mới};
+\end{tikzpicture}}
+\newcommand{\bpefig}{%
+\begin{tikzpicture}[dia]
+\foreach \n/\xx/\str/\lab in {0/1.28/{A a r h u s}/Byte,1/4.23/{A ar h u s}/{Ghép 9},2/7.12/{A ar h us}/{Ghép 46},3/9.88/{A ar hus}/{Ghép 448},4/12.57/{Aar hus}/{Ghép 529},5/15.06/{Aarhus}/{Ghép 2.354}}{
+\node[tag] at (\xx,.15) {\lab};
+\ifnum\n=5 \def\shade{sand}\else\def\shade{ice}\fi
+\node[item,minimum height=.76cm,fill=\shade,font=\ttfamily\small] (m\n) at (\xx,1) {\str};}
+\foreach \a/\b in {0/1,1/2,2/3,3/4,4/5}{\draw[flow] (m\a)--(m\b);}
+\foreach \n/\xx/\tok/\id in {1/1.21/Aarhus/2613,2/3.51/{\_}/66,3/5.8/Airport/481,4/8.1/{|}/260,5/10.39/location/461,6/12.69/{|}/260,7/14.98/Tirstrup/3027}{
+\node[et,minimum width=2.13cm] at (\xx,2.55) {\texttt{\tok}\\ \id};}
+\end{tikzpicture}}
+\newcommand{\sharefig}{%
+\begin{tikzpicture}[dia]
+\node[et,minimum height=.76cm,minimum width=3.45cm] (s) at (2,.52) {\textbf{ID nguồn} $x$};
+\node[dt,minimum height=.76cm,minimum width=3.45cm] (t) at (2,1.69) {\textbf{ID đích} $u$};
+\node[xt,minimum width=4.04cm,minimum height=1.94cm] (e) at (7,1.11) {\textbf{Một ma trận $E$}\\ $4\,096\times512$\\ $2\,097\,152$ tham số};
+\draw[flow] (s.east)--(s.east -| e.west);
+\draw[flow] (t.east)--(t.east -| e.west);
+\node[et,minimum width=4.07cm,minimum height=.76cm] (emb) at (13.54,.52) {\textbf{Tra hàng} $E[x],\,E[u]$};
+\node[dt,minimum width=4.07cm,minimum height=.76cm] (z) at (13.54,1.69) {\textbf{Tính điểm} $D^{(6)}E^\top$};
+\draw[flow] (e.east |- emb.west)--(emb.west);
+\draw[flow] (e.east |- z.west)--(z.west);
+\end{tikzpicture}}
+\newcommand{\paramsfig}{%
+\begin{tikzpicture}[dia]
+\fill[rust] (0,.12) rectangle (.726,.91);
+\fill[sea] (.726,.12) rectangle (7.271,.91);
+\fill[blue] (7.271,.12) rectangle (16,.91);
+\node[text=white,font=\bfseries\sffamily] at (4,.52) {Encoder \quad 40,9\%};
+\node[text=white,font=\bfseries\sffamily] at (11.63,.52) {Decoder \quad 54,6\%};
+\draw[rust] (.36,.91)--(.36,1.43)--(.87,1.43);
+\node[anchor=west,text=rust] at (.89,1.43) {Ma trận dùng chung $E$ \quad 4,5\%};
+\node[anchor=east,text=slate] at (16,1.43) {Tổng cộng 46.235.648 tham số};
+\end{tikzpicture}}
+\begin{document}
+\color{ink}
+\ifdefined\FiguresOnly
+\overview
+\positions
+\onedot
+\headsfig
+\masksfig
+\residfig
+\fffig
+\forcingfig
+\decodefig
+\bpefig
+\sharefig
+\paramsfig
+\else
+
+\topline{PHƯƠNG PHÁP \quad / \quad WEBNLG TIẾNG ANH}
+{\sffamily\bfseries\fontsize{20}{23}\selectfont Hướng tiếp cận 1. Xây dựng Transformer từ đầu\par}
+\hd{1) Kiến trúc tổng thể}
+Nhóm mô hình hóa bài toán trích xuất đồ thị tri thức từ văn bản (Text2KG) dưới dạng sinh chuỗi có điều kiện. Từ câu nguồn $x$, mô hình sinh từng bộ ba theo thứ tự \textit{chủ thể, quan hệ, đối tượng}. Dấu \texttt{|} phân tách các trường. Dấu chấm phẩy phân tách các bộ ba trong cùng một văn bản.
+
+\textbf{\color{sea}Câu nguồn}\quad Aarhus Airport is located in Tirstrup.\\
+\textbf{\color{blue}Chuỗi đích}\quad \texttt{Aarhus\_Airport | location | Tirstrup}
+
+Bộ mã hóa (encoder) đọc toàn bộ câu một lần và tạo bộ nhớ $M$ gồm một vector ngữ cảnh cho mỗi vị trí. Bộ giải mã (decoder) dùng tự chú ý có mặt nạ để đọc các token đã sinh và dùng chú ý chéo để tìm thông tin liên quan trong $M$. Với chuỗi đích $y$ kết thúc bằng EOS, xác suất của cả chuỗi là
+\eq{P_\theta(y\mid x)=\prod_{t=1}^{T}p_\theta(y_t\mid y_{<t},x).}
+\fig{1}{\resizebox{14.45cm}{!}{\overview}}{Kiến trúc Transformer-base của nhóm, dựa trên Vaswani và cộng sự [1]. Mỗi nhánh có sáu lớp với tham số riêng. Đường màu cam đưa bộ nhớ đến cả sáu lớp decoder. $B$ là số mẫu trong lô, $S$ và $T$ là độ dài nguồn và đầu vào decoder sau khi đệm.}
+Nhóm tự viết encoder, decoder, cơ chế chú ý và mặt nạ bằng PyTorch, sử dụng \texttt{nn.Embedding}, \texttt{nn.Linear} và \texttt{nn.LayerNorm} làm các thành phần cơ bản. Nhóm không dùng \texttt{nn.Transformer}.
+\foot{Mẫu WebNLG \quad / \quad \texttt{web\_nlg\_en-train-6}\qquad Mô hình \quad / \quad \texttt{TransformerBase}}{01}
+
+\topline{BIỂU DIỄN ĐẦU VÀO VÀ PHÉP TÍNH CHÚ Ý}
+\hd{2) Nhúng token và mã hóa vị trí}
+Mỗi token có một mã định danh (ID) dùng để tra một hàng của ma trận $E\in\R^{V\times d}$. Nhóm đặt $V=4\,096$ và $d=d_{\mathrm{model}}=512$. Mỗi vector nhúng được nhân với $\sqrt d$ trước khi cộng thông tin vị trí. Phép nhân này áp dụng ở đầu vào của cả hai nhánh.
+
+Nếu chỉ xét nội dung token, phép tự chú ý hai chiều không tự phân biệt thứ tự xuất hiện. Theo [1], bản cơ sở gán cho vị trí $p$ một vector cố định. Với $p=0,\ldots,511$ và $i=0,\ldots,255$, hai tọa độ liên tiếp là
+\eq{PE_{p,2i}=\sin\!\left(\frac{p}{10\,000^{2i/d}}\right),\qquad
+ PE_{p,2i+1}=\cos\!\left(\frac{p}{10\,000^{2i/d}}\right).}
+Với chuỗi đích dịch phải $u$ và $L$ hàng đầu $PE_{0:L}$ của bảng vị trí, hai nhánh nhận đầu vào
+\eq{H^{(0)}=\dr\bigl(\sqrt d\,E[x]+PE_{0:S}\bigr),\qquad
+ D^{(0)}=\dr\bigl(\sqrt d\,E[u]+PE_{0:T}\bigr).}
+\fig{2}{\positions}{Cách tạo vector đầu vào tại một vị trí. Các đường sin và cos biểu diễn hai cặp tọa độ theo vị trí $p$. Với $i=0$, góc tăng 1 radian mỗi bước. Với $i=128$, góc chỉ tăng $0{,}01$ radian mỗi bước.}
+Trong lúc huấn luyện, $\dr(z)=r\odot z/(1-\rho)$, với mỗi phần tử của $r$ được lấy mẫu độc lập từ phân phối Bernoulli có xác suất giữ $1-\rho=0{,}9$. Khi đánh giá, $\dr(z)=z$. Bảng sin/cos được tính sẵn và không tham gia cập nhật gradient.
+
+\hd{3) Chú ý tích vô hướng có điều chỉnh và chú ý đa đầu}
+\lead{Phép tính trong một đầu}Mỗi truy vấn $q_i$ được so với các khóa $k_j$. Với $L_q$ truy vấn và $L_k$ khóa, đặt $Q\in\R^{L_q\times d_k}$, $K\in\R^{L_k\times d_k}$ và $V_h\in\R^{L_k\times d_v}$. Ký hiệu $V_h$ chỉ các vector giá trị của đầu đang xét. Mặt nạ cộng $\mathcal M$ có kích thước $L_q\times L_k$.
+\eq{s_{ij}=\frac{q_i k_j^\top}{\sqrt{d_k}}+\mathcal M_{ij},\qquad
+ P_{ij}=\frac{\exp(s_{ij})}{\sum_{r=1}^{L_k}\exp(s_{ir})},\qquad
+ O_i=\sum_{j=1}^{L_k}\dr(P)_{ij}\,v_j.}
+\eq{\att(Q,K,V_h;\mathcal M)=
+ \dr\!\left(\sm_{\mathrm{row}}\!\left(\frac{QK^\top}{\sqrt{d_k}}+\mathcal M\right)\right)V_h.}
+Khi các thành phần của truy vấn và khóa độc lập, có trung bình 0 và phương sai 1, phương sai của tích vô hướng bằng $d_k$. Chia cho $\sqrt{d_k}=8$ đưa phương sai về 1, giúp hạn chế hiện tượng softmax bão hòa và gradient quá nhỏ.
+\fig{3}{\onedot}{Ví dụ số ở chế độ đánh giá. Khóa thứ ba có điểm thô lớn nhất nhưng bị che. Hai khóa còn lại nhận trọng số $e/(e+1)$ và $1/(e+1)$. Các điểm này minh họa phép tính, không phải kết quả đo từ mô hình.}
+\foot{Hiện thực \quad / \quad \texttt{modules/embeddings.py}, \texttt{modules/attention.py}}{02}
+
+\topline{CHÚ Ý ĐA ĐẦU VÀ MẶT NẠ}
+\hd{3) Chú ý đa đầu \textmd{(tiếp theo)}}
+Cho $A\in\R^{L_q\times d}$ là dãy cung cấp truy vấn và $C\in\R^{L_k\times d}$ là dãy cung cấp khóa và giá trị. Tám đầu chú ý hoạt động song song. Mỗi đầu $h$ sử dụng ba phép chiếu riêng với $W_h^Q,W_h^K,W_h^V\in\R^{512\times64}$ và các vector độ lệch (bias) 64 chiều.
+\eq{Q_h=AW_h^Q+b_h^Q,\qquad K_h=CW_h^K+b_h^K,\qquad V_h=CW_h^V+b_h^V.}
+\eq{\mathrm{head}_h=\att(Q_h,K_h,V_h;\mathcal M),\qquad d_k=d_v=\frac{512}{8}=64.}
+\eq{\mha(A,C;\mathcal M)=\operatorname{Concat}(\mathrm{head}_1,\ldots,\mathrm{head}_8)\,W^O+b^O.}
+\fig{4}{\headsfig}{Mỗi đầu tạo $L_q$ vector 64 chiều. Ghép theo chiều đặc trưng rồi chiếu bằng $W^O\in\R^{512\times512}$ và $b^O\in\R^{512}$ cho kết quả cùng kích thước với $A$. Hình lược bớt các đầu 3 đến 7.}
+\lead{Ba vị trí sử dụng chú ý}Trong encoder, $A=C$ là trạng thái nguồn và tensor điểm có dạng $B\times8\times S\times S$. Trong decoder, tự chú ý lấy $A=C$ từ chuỗi đích và cho tensor $B\times8\times T\times T$. Với chú ý chéo, $A$ đến từ decoder, $C=M$ đến từ encoder và tensor điểm có dạng $B\times8\times T\times S$.
+
+\hd{4) Mặt nạ đệm và mặt nạ nhân quả}
+Nhóm dùng hai điều kiện để xác định khóa bị che. Với dãy ID $z$ ở phía khóa, mặt nạ đệm kiểm tra xem $z_j$ có phải PAD hay không. Mặt nạ nhân quả kiểm tra xem khóa $j$ có nằm sau truy vấn $i$ hay không.
+\eq{F^{\rm pad}_{ij}(z)=\mathbf 1[z_j=\pad],\qquad
+ F^{\rm causal}_{ij}=\mathbf 1[j>i],\qquad
+ \mathcal M_{ij}(F)=\begin{cases}-\infty& F_{ij}=1,\\0& F_{ij}=0.\end{cases}}
+Trong encoder và chú ý chéo, $\mathcal M_s$ chỉ che các khóa PAD nguồn. Trong tự chú ý của decoder, nhóm kết hợp hai điều kiện bằng phép HOẶC (OR).
+\eq{\mathcal M_s=\mathcal M(F^{\rm pad}(x)),\qquad
+ \mathcal M_t=\mathcal M\bigl(F^{\rm pad}(u)\lor F^{\rm causal}\bigr).}
+\fig{5}{\masksfig}{Chuỗi có bốn token và một PAD. Hàng 3 chỉ thấy các khóa 1 đến 3. Ở hàng 5, mặt nạ đệm vẫn chặn khóa PAD dù mặt nạ nhân quả cho phép nhìn thấy nó. Nhãn PAD bị loại riêng khi tính mất mát.}
+Vị trí $i$ được nhìn thấy chính nó vì đầu vào đích đã dịch phải một token. Khi huấn luyện, điều này cho phép xử lý song song các bước mà vẫn giữ điều kiện tự hồi quy.
+\foot{Hiện thực \quad / \quad \texttt{dataset.py}, \texttt{modules/attention.py}, \texttt{modules/decoder\_block.py}}{03}
+
+\topline{CẤU TRÚC BÊN TRONG MỖI LỚP}
+\hd{5) Kết nối dư, chuẩn hóa lớp và mạng truyền thẳng}
+\lead{Kết nối dư}Với đầu vào $X$ và lớp con $f$, nhánh tắt chuyển trực tiếp $X$ tới phép cộng. Bản cơ sở chuẩn hóa kết quả sau khi cộng (Post-LN). Đặt $\an$ là phép cộng và chuẩn hóa, với $U=f(X)$.
+\eq{\an(X,U)=\lnorm(X+\dr(U)),\qquad Y_{\mathrm{post}}=\an(X,f(X)).}
+\fig{6}{\residfig}{Vị trí của LayerNorm (LN). Với Post-LN, LN nằm sau phép cộng. Với Pre-LN, LN nằm trên đường vào lớp con và nhánh tắt đi thẳng tới đầu ra.}
+\lead{Chuẩn hóa lớp}Với một vector token $z=(z_1,\ldots,z_d)$, LayerNorm tính trung bình và phương sai trên $d$ tọa độ của chính vector đó. Hai vector $\gamma,\beta\in\R^d$ được học riêng ở mỗi lần chuẩn hóa.
+\eq{\mu=\frac{1}{d}\sum_{k=1}^{d}z_k,\qquad \sigma^2=\frac{1}{d}\sum_{k=1}^{d}(z_k-\mu)^2,\qquad
+ \lnorm(z)=\gamma\odot\frac{z-\mu}{\sqrt{\sigma^2+10^{-5}}}+\beta.}
+\lead{Mạng truyền thẳng theo vị trí}Cùng một mạng FFN được áp dụng độc lập tại từng vị trí trong một lớp. Ma trận $W_1\in\R^{512\times2\,048}$ mở rộng đặc trưng, $W_2\in\R^{2\,048\times512}$ đưa kết quả về kích thước của nhánh tắt.
+\eq{\ff(X)=\dr\bigl(\relu(XW_1+b_1)\bigr)W_2+b_2,\qquad \relu(z)=\max(0,z).}
+\fig{7}{\fffig}{FFN trong bản cơ sở. Dropout đặt sau ReLU. Đầu ra FFN còn đi qua dropout trên nhánh dư trước khi cộng với đầu vào theo (11).}
+\lead{Ghép thành encoder}Đặt $X=H^{(\ell-1)}$ ở lớp $\ell=1,\ldots,6$. Bộ nhớ cuối là $M=H^{(6)}$.
+\eq{A_\ell=\an\bigl(X,\mha(X,X;\mathcal M_s)\bigr),\qquad
+ H^{(\ell)}=\an\bigl(A_\ell,\ff(A_\ell)\bigr).}
+\lead{Ghép thành decoder}Tại lớp $\ell$, đặt $U=D^{(\ell-1)}$. Sau tự chú ý có mặt nạ, trạng thái $R_\ell$ cung cấp truy vấn để đọc bộ nhớ. Mỗi lớp có tham số chiếu riêng và cùng truy cập $M$.
+\eq{\begin{aligned}
+ R_\ell &=\an\bigl(U,\mha(U,U;\mathcal M_t)\bigr),\\
+ C_\ell &=\an\bigl(R_\ell,\mha(R_\ell,M;\mathcal M_s)\bigr),\\
+ D^{(\ell)}&=\an\bigl(C_\ell,\ff(C_\ell)\bigr).
+\end{aligned}}
+Mỗi $\an$ có LayerNorm riêng. Bản cơ sở không thêm LayerNorm ở cuối hai nhánh.
+
+\lead{Đối chiếu với bản cải tiến}Nhóm dùng Pre-LN [5] và thay ReLU bằng GELU [6], trong đó $\Phi$ là hàm phân phối tích lũy chuẩn tắc.
+\eq{Y_{\mathrm{pre}}=X+\dr\bigl(f(\lnorm(X))\bigr),\qquad \operatorname{GELU}(z)=z\,\Phi(z).}
+Bản cải tiến bỏ phần cộng $PE$ trong (3) và dùng RoPE [7] riêng cho tự chú ý. Với mỗi vector truy vấn hoặc khóa $z$ ở vị trí $p$, mã nguồn ghép tọa độ $i$ với $i+32$ rồi quay cặp đó theo góc $\alpha$.
+\eq{\binom{z'_i}{z'_{i+32}}=
+\begin{pmatrix}\cos\alpha&-\sin\alpha\\ \sin\alpha&\cos\alpha\end{pmatrix}
+\binom{z_i}{z_{i+32}},\qquad\alpha=p/(10\,000)^{2i/64},\quad 0\le i<32.}
+\foot{Hiện thực \quad / \quad \texttt{modules/layers.py}, \texttt{modules/encoder\_block.py}, \texttt{modules/decoder\_block.py}}{04}
+
+\topline{XÁC SUẤT ĐẦU RA VÀ QUY TRÌNH SINH CHUỖI}
+\hd{6) Lớp đầu ra, huấn luyện và giải mã}
+\lead{Phân phối token kế tiếp}Đầu ra decoder $D^{(6)}\in\R^{B\times T\times d}$ được nhân với chuyển vị của ma trận nhúng dùng chung. Phép chiếu này không có bias. Với mẫu $b$ và vị trí $t$, mỗi phần tử $Z_{btv}$ là điểm chưa chuẩn hóa (logit) của token $v$. Softmax chuyển các điểm thành xác suất trên toàn bộ từ vựng.
+\eq{Z=D^{(6)}E^\top\in\R^{B\times T\times V},\qquad
+ p_{bt}(v)=\frac{\exp(Z_{btv})}{\sum_{r=0}^{V-1}\exp(Z_{btr})},\qquad
+ \sum_{v=0}^{V-1}p_{bt}(v)=1.}
+\lead{Huấn luyện với tiền tố đúng}Giả sử chuỗi bộ ba có $m$ token nội dung $g_1,\ldots,g_m$. Nhóm thêm BOS ở đầu dãy đưa vào decoder và EOS ở cuối dãy nhãn. Kỹ thuật này gọi là \textit{teacher forcing}. Trước khi thêm PAD, cả hai dãy đều có độ dài $m+1$.
+\eq{u=(\mathrm{BOS},g_1,\ldots,g_m),\qquad y=(g_1,\ldots,g_m,\mathrm{EOS}).}
+\fig{8}{\forcingfig}{Dịch phải chuỗi bộ ba của mẫu ở mục 1. Mỗi mũi tên nối vị trí đầu vào với nhãn phải dự đoán. Dấu cách ở đầu một số token được ẩn để dễ đọc. Đường đứt đánh dấu phần bị che ở bước 5.}
+Khi dự đoán quan hệ \texttt{location}, decoder nhìn thấy tiền tố \texttt{Aarhus\_Airport |} và bộ nhớ của cả câu nguồn. Token \texttt{location} ở cột 6 chưa được phép tham gia tự chú ý tại cột 5. Với mẫu này, $S=9$ và $T=8$, nên mỗi đầu chú ý chéo tính một ma trận điểm $8\times9$.
+
+\lead{Hàm mất mát}Đặt $\mathcal I=\{(b,t)\mid y_{bt}\ne\pad\}$. Nhóm tối thiểu hóa entropy chéo trung bình trên các nhãn hợp lệ của lô. EOS tham gia tính mất mát để mô hình học thời điểm dừng.
+\eq{\mathcal L_{\mathrm{CE}}(\theta)=-\frac{1}{|\mathcal I|}\sum_{(b,t)\in\mathcal I}\log p_\theta(y_{bt}\mid y_{b,<t},x_b)
+ =-\frac{1}{|\mathcal I|}\sum_{(b,t)\in\mathcal I}\log p_{bt}(y_{bt}).}
+\lead{Giải mã tự hồi quy}Khi suy luận, decoder dùng chính tiền tố đã sinh. Từ tập token hợp lệ $\mathcal A$ đã loại PAD và BOS, giải mã tham lam (greedy) chọn token có xác suất lớn nhất.
+\eq{\hat y_t=\underset{v\in\mathcal A}{\arg\max}\ p_\theta(v\mid \hat y_{<t},x).}
+Với tìm kiếm chùm (beam search), mỗi tiền tố được mở rộng bằng các token hợp lệ. Ở mỗi bước, thuật toán giữ tối đa ba ứng viên có tổng log xác suất lớn nhất. Điểm của một giả thuyết đã kết thúc bằng EOS được giữ nguyên.
+\eq{s(y_{1:t})=s(y_{1:t-1})+\log p_\theta(y_t\mid y_{<t},x),\qquad s(\varnothing)=0.}
+\fig{9}{\decodefig}{Khi giải mã một mẫu, encoder chỉ chạy một lần. Mô hình dùng lại bộ nhớ và lưu các khóa, giá trị đã tính. Quá trình dừng khi mọi giả thuyết còn lại đã kết thúc hoặc khi đạt 512 bước.}
+\foot{Hiện thực \quad / \quad \texttt{normal\_transformer/model.py}, \texttt{train.py}, \texttt{normal\_transformer/eval.py}}{05}
+
+\topline{BỘ TÁCH TOKEN VÀ CẤU HÌNH THỰC NGHIỆM}
+\hd{7) Bộ tách token BPE ở mức byte}
+Nhóm huấn luyện một bộ tách token dùng chung cho câu tiếng Anh và chuỗi bộ ba trên 35.426 mẫu của tập huấn luyện. Tập xác thực và tập kiểm thử chỉ sử dụng các quy tắc đã học. BPE (Byte Pair Encoding) lặp lại việc ghép cặp ký hiệu liền kề xuất hiện thường xuyên [2]. Ở biến thể mức byte [3], bảng ký hiệu ban đầu bao phủ đủ 256 giá trị byte.
+
+Gọi $\mathcal C_r$ là tập các đoạn đã tách sơ bộ, biểu diễn bằng các ký hiệu sau $r$ lần ghép. Số lần cặp $(a,b)$ xuất hiện và lựa chọn ở bước tiếp theo có dạng
+\eq{c_r(a,b)=\sum_{s\in\mathcal C_r}\sum_{j=1}^{|s|-1}\mathbf1[(s_j,s_{j+1})=(a,b)],\qquad
+ (a_r,b_r)\in\underset{a,b}{\arg\max}\ c_r(a,b).}
+BPE ghép cặp đã chọn thành một ký hiệu mới. Khi mã hóa văn bản mới, bộ tách token áp dụng thứ tự ưu tiên đã học. Với bốn ký hiệu đặc biệt PAD, BOS, EOS, UNK có ID lần lượt là 0, 1, 2, 3, bộ từ vựng của nhóm gồm $256+4+3\,836=4\,096$ token.
+\fig{10}{\bpefig}{Hàng trên minh họa năm quy tắc tạo thành token \texttt{Aarhus}. Các số phía trên là thứ tự quy tắc trong tệp tokenizer của nhóm, tính từ 1. Hàng dưới là bảy token nội dung và ID của toàn bộ chuỗi bộ ba.}
+Bộ tách có thể mã hóa tên mới đến từng byte, dù decoder vẫn có thể sinh sai chính tả.
+
+\hd{8) Cấu hình Transformer-base}
+Nhóm giữ các kích thước chính của Transformer-base [1]. Hai nhánh dùng chung ma trận nhúng $E$ với phép chiếu đầu ra theo cơ chế chia sẻ trọng số [4]. 
+\fig{11}{\sharefig}{Encoder và decoder tra cứu các hàng của $E$. Ở đầu ra, mỗi vector ẩn được so với cả 4.096 hàng của $E$ bằng tích vô hướng.}
+{\small\sffamily\textbf{\color{sea}Bảng 1.}\enspace Cấu hình của bản cơ sở trong lượt huấn luyện \texttt{base-01}.\par}
+\begingroup\sffamily\small
+\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.12}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}l l l@{}}
+\toprule
+\textbf{Thành phần} & \textbf{Cấu hình} & \textbf{Ghi chú}\\
+\midrule
+Bộ tách token & BPE mức byte & 4.096 token, dùng chung hai nhánh\\
+Độ dài tối đa & 512 vị trí mỗi nhánh & Tính cả token đặc biệt tương ứng\\
+Độ sâu & 6 lớp encoder, 6 lớp decoder & Trọng số riêng ở từng lớp\\
+Chiều mô hình & $d=512$ & 8 đầu, $d_k=d_v=64$\\
+Mạng truyền thẳng & $512\to2\,048\to512$ & ReLU\\
+Vị trí và chuẩn hóa & Sin/cos, Post-LN & $\varepsilon_{\mathrm{LN}}=10^{-5}$\\
+Dropout & $0{,}1$ & Nhúng, trọng số chú ý, FFN, nhánh dư\\
+Chia sẻ trọng số & $E\in\R^{4\,096\times512}$ & Phép chiếu đầu ra không có bias\\
+Tối ưu hóa & Adam, tốc độ học cố định $10^{-4}$ & $\beta_1=0{,}9$, $\beta_2=0{,}98$, $\varepsilon=10^{-9}$\\
+Huấn luyện & 10 epoch, 16 mẫu/lô, seed 42 & Entropy chéo bỏ qua PAD\\
+Giải mã & Greedy hoặc beam rộng 3 & Tối đa 512 token mới\\
+\midrule
+\textbf{\color{sea}Tổng tham số học được} & \textbf{\color{sea}46.235.648} & Mỗi tham số dùng chung được đếm một lần\\
+\bottomrule
+\end{tabular*}
+\endgroup
+\foot{Dữ liệu thực nghiệm \quad / \quad \texttt{normal\_transformer/best/run-01/tokenizer.json} và \texttt{training.json}}{06}
+
+\topline{PHÂN TÍCH SỐ THAM SỐ}
+\hd{8) Cấu hình Transformer-base \textmd{(tiếp theo)}}
+\lead{Tham số của từng lớp con}Mỗi mô-đun chú ý có ba phép chiếu tạo truy vấn, khóa, giá trị và một phép chiếu đầu ra. Khi ghép tám đầu, mỗi phép chiếu có tổng cộng $512\times512$ trọng số và 512 phần tử bias. Việc lưu chung ba ma trận đầu trong một tensor không làm thay đổi số tham số.
+\eq{P_{\mathrm{MHA}}=4(d^2+d)=4(512^2+512)=1\,050\,624.}
+Hai lớp tuyến tính trong FFN có hai ma trận trọng số và hai vector bias. Mỗi LayerNorm có hai vector học được là $\gamma$ và $\beta$.
+\eq{P_{\mathrm{FFN}}=2d\,d_{\mathrm{ff}}+d_{\mathrm{ff}}+d=2\,099\,712,\qquad P_{\mathrm{LN}}=2d=1\,024.}
+\lead{Tham số mỗi lớp encoder và decoder}Theo (14) và (15), decoder có thêm một mô-đun chú ý chéo và một LayerNorm ở mỗi lớp. Phần chênh lệch là $1\,050\,624+1\,024=1\,051\,648$ tham số mỗi lớp.
+\eq{\begin{aligned}
+ P_{\mathrm{enc}} &=P_{\mathrm{MHA}}+P_{\mathrm{FFN}}+2P_{\mathrm{LN}} &&=3\,152\,384,\\
+ P_{\mathrm{dec}} &=2P_{\mathrm{MHA}}+P_{\mathrm{FFN}}+3P_{\mathrm{LN}}&&=4\,204\,032.
+\end{aligned}}
+\lead{Tổng của mô hình}Ma trận dùng chung đóng góp $Vd$ tham số. Bảng vị trí sin/cos, mặt nạ, dropout, ReLU và softmax không có tham số học được. Mỗi nhánh gồm sáu lớp độc lập.
+\eq{\begin{aligned}
+ P_{\mathrm{total}}&=Vd+6P_{\mathrm{enc}}+6P_{\mathrm{dec}}\\
+ &=2\,097\,152+18\,914\,304+25\,224\,192\\
+ &=\boxed{46\,235\,648}.
+\end{aligned}}
+\fig{12}{\paramsfig}{Tỷ trọng tham số của ba thành phần. Decoder chiếm hơn một nửa tổng số tham số do cả sáu lớp đều có thêm chú ý chéo.}
+\lead{Đối chiếu với Transformer năm 2017}Bảng 3 của [1] công bố 65 triệu tham số cho bản cơ sở. Mục 5.1 mô tả bộ từ vựng Anh–Đức khoảng 37.000 token. Cả bài báo và mô hình của nhóm đều chia sẻ trọng số. Giữ nguyên cách triển khai của nhóm và chỉ thay đổi $V$, ta được
+\eq{P(V)=44\,138\,496+512V,\qquad P(37\,000)=63\,082\,496.}
+Việc giảm từ 37.000 xuống 4.096 token giải thích khoảng 16,85 triệu tham số chênh lệch. Giá trị 63,08 triệu là phép tính trên mã nguồn của nhóm với từ vựng giả định. Số liệu công bố trong [1] chưa đủ để quy phần chênh lệch còn lại cho một thành phần cụ thể.
+
+\hd{Tài liệu tham khảo}
+{\small\raggedright
+[1] A. Vaswani và cộng sự (2017). \href{https://arxiv.org/pdf/1706.03762}{\textit{Attention Is All You Need}}. NeurIPS, mục 3, mục 5.1 và Bảng 3.\par
+[2] R. Sennrich, B. Haddow và A. Birch (2016). \href{https://aclanthology.org/P16-1162/}{\textit{Neural Machine Translation of Rare Words with Subword Units}}. ACL.\par
+[3] A. Radford và cộng sự (2019). \href{https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf}{\textit{Language Models are Unsupervised Multitask Learners}}. OpenAI, mục 2.2.\par
+[4] O. Press và L. Wolf (2017). \href{https://aclanthology.org/E17-2025/}{\textit{Using the Output Embedding to Improve Language Models}}. EACL.\par
+[5] R. Xiong và cộng sự (2020). \href{https://proceedings.mlr.press/v119/xiong20b.html}{\textit{On Layer Normalization in the Transformer Architecture}}. ICML.\par
+[6] D. Hendrycks và K. Gimpel (2016). \href{https://arxiv.org/abs/1606.08415}{\textit{Gaussian Error Linear Units (GELUs)}}. arXiv:1606.08415.\par
+[7] J. Su và cộng sự (2021). \href{https://arxiv.org/abs/2104.09864}{\textit{RoFormer: Enhanced Transformer with Rotary Position Embedding}}. arXiv:2104.09864.\par}
+\foot{Đối chiếu số tham số \quad / \quad \texttt{TransformerBase(4096)} và \texttt{training.json} của lượt chạy \texttt{base-01}}{07}
+\fi
+\end{document}
