@@ -217,6 +217,30 @@ Chẳng hạn, trong ví dụ ở đầu mục IV, tokenizer của baseline tác
 \subsubsection{Cấu hình baseline}
 Baseline theo kiến trúc Transformer Base gốc, gồm 6 lớp encoder và 6 lớp decoder, với $d_{model}=512$, 8 attention head, $d_{ff}=2048$, Dropout bằng 0,1, ReLU, Post-LN và Sinusoidal Positional Encoding. Source Embedding, Target Embedding và Output Layer dùng chung một ma trận trọng số theo cơ chế Weight Tying~\cite{tying}. Mô hình có 46.235.648 tham số.
 
+\subsection{Hướng tiếp cận 2: Fine-tuning mô hình pretrained}
+
+\subsubsection{Tổng quan mô hình và lý do lựa chọn}
+Khác với hướng tiếp cận 1 tự khởi tạo và huấn luyện toàn bộ Transformer, hướng này thích nghi một mô hình ngôn ngữ đã được tiền huấn luyện. Nhóm chọn Qwen/Qwen3.5-2B~\cite{qwen35}, một mô hình instruction-tuned có khoảng 2 tỷ tham số. Quy mô này phù hợp với giới hạn tài nguyên GPU của Kaggle; khả năng làm theo chỉ dẫn cũng phù hợp với đầu vào có system prompt và đầu ra trích xuất theo cấu trúc.
+
+Qwen3.5-2B là mô hình sinh tự hồi quy có backbone ngôn ngữ decoder-only và vision encoder. Nhánh ngôn ngữ có 24 lớp, hidden dimension 2.048 và FFN dimension 6.144. Các lớp chú ý được xếp thành sáu chu kỳ, mỗi chu kỳ gồm ba lớp Gated DeltaNet (linear attention) và một lớp Gated Attention (full attention). Gated DeltaNet dùng 16 head cho QK và 16 head cho V, mỗi head có 128 chiều; lớp full attention dùng GQA với 8 head Q và 2 head KV, mỗi head có 256 chiều. Model card công bố context length tối đa 262.144 token. Trong thí nghiệm WebNLG chỉ có văn bản, vì vậy nhóm không sử dụng vision encoder; giới hạn context dài cũng không phải mục tiêu của lần fine-tuning này.
+
+Với mỗi văn bản nguồn, tokenizer áp dụng chat template của mô hình để tạo chuỗi hội thoại gồm system prompt và user input. System prompt hướng dẫn mô hình chỉ trích xuất thông tin được nêu trong văn bản, sinh đủ các bộ ba và tuân theo định dạng đã định nghĩa ở Mục~IV-A. Chuỗi bộ ba tham chiếu được đặt làm phản hồi của assistant. Cùng một prompt và chat template được dùng trong cả huấn luyện lẫn suy luận baseline.
+
+\subsubsection{Cách thức tinh chỉnh bằng SFT-LoRA}
+Nhóm dùng Supervised Fine-Tuning (SFT) để dạy mô hình ánh xạ văn bản nguồn sang chuỗi bộ ba tham chiếu. Loss chỉ được tính trên các token thuộc phản hồi của assistant; token system prompt và user input được mask bằng $-100$ để không đóng góp vào loss:
+\begin{equation}
+\mathcal{L}_{\mathrm{SFT}}=-\frac{1}{N}\sum_{t\in\mathcal{A}}\log p_{\theta}(y_t\mid x,y_{<t}),
+\end{equation}
+trong đó $\mathcal{A}$ là các vị trí token của phản hồi assistant và $N=|\mathcal{A}|$.
+
+Fine-tuning toàn bộ mô hình sẽ cập nhật các trọng số pretrained. Để giảm chi phí huấn luyện, nhóm dùng Low-Rank Adaptation (LoRA)~\cite{lora}: trọng số gốc $W_0$ được giữ cố định, còn mô hình chỉ học các adapter nhỏ trên một số projection. Cách này giảm số tham số cần gradient và optimizer state; nó giảm chi phí cập nhật chứ không tự bảo đảm chất lượng cao hơn full fine-tuning. Với một trọng số tuyến tính, phần cập nhật được biểu diễn bằng hai ma trận hạng thấp $A$ và $B$:
+\begin{equation}
+W=W_0+\frac{\alpha}{r}BA,
+\end{equation}
+trong đó $r$ là rank và $\alpha$ là hệ số scale. Cấu hình dùng $r=8$, $\alpha=16$, dropout $0{,}1$; adapter được gắn vào các projection của language model gồm \code{q\_proj}, \code{k\_proj}, \code{v\_proj}, \code{o\_proj}, \code{in\_proj\_qkv}, \code{in\_proj\_z} và \code{out\_proj}. Như vậy, SFT cập nhật adapter LoRA thay vì toàn bộ trọng số Qwen3.5-2B.
+
+Adapter SFT được dùng làm baseline pretrained. Khi đánh giá baseline, mô hình sinh bằng greedy decoding và đầu ra được chấm theo cùng định dạng triple, quy trình chuẩn hóa và evaluator đã mô tả ở Mục~IV-A. Các thay đổi bổ sung sau baseline được trình bày riêng trong phần phương pháp cải tiến.
+
 \subsection{Các cải tiến cho Transformer tự cài đặt}
 Nhóm lấy Transformer Base ở Mục IV-B làm mốc (tầng~0). Năm tầng cải tiến được đánh giá qua hai đợt chạy trên Kaggle. Đợt~1 huấn luyện Improved và thử ba cách decoding đầu tiên. Đợt~2 mở rộng thử nghiệm với hai drafter mới. Bảng~\ref{tab:main} đối chiếu các cấu hình theo trình tự này.
 
@@ -531,7 +555,7 @@ Trên tập test của WebNLG+ 2020, Improved ở đợt đối chiếu chính �
 
 Trên cùng checkpoint Improved ở $\gamma=6$, PLD-v2 giảm thời gian trung bình từ 504,70 xuống 277,42 ms/mẫu so với Greedy có KV Cache và giữ nguyên chuỗi token trên cả 1.779 mẫu.
 
-\begin{thebibliography}{12}
+\begin{thebibliography}{18}
 \bibitem{webnlg} T. Castro Ferreira \emph{et al.}, \srcurl{https://aclanthology.org/2020.webnlg-1.7/}{“The 2020 bilingual, bi-directional WebNLG+ shared task: Overview and evaluation results (WebNLG+ 2020),”} in \emph{Proc. WebNLG+}, 2020.
 \bibitem{reverb} A. Fader, S. Soderland, and O. Etzioni, \srcurl{https://aclanthology.org/D11-1142/}{“Identifying relations for open information extraction,”} in \emph{Proc. EMNLP}, 2011.
 \bibitem{copyre} X. Zeng, D. Zeng, S. He, K. Liu, and J. Zhao, \srcurl{https://aclanthology.org/P18-1047/}{“Extracting relational facts by an end-to-end neural model with copy mechanism,”} in \emph{Proc. ACL}, 2018.
@@ -560,5 +584,12 @@ speculative decoding,'' in \emph{Proc.\ NAACL}, 2024.
 G.~Oliaro, Z.~Jia, D.~Campos, and A.~Qiao, ``SuffixDecoding: A model-free
 approach to speeding up large language model inference,''
 \emph{arXiv:2411.04975}, 2024.
+\bibitem{qwen35}
+Qwen Team, ``Qwen3.5-2B,'' Hugging Face model card. [Online]. Available:
+\srcurl{https://huggingface.co/Qwen/Qwen3.5-2B}{https://huggingface.co/Qwen/Qwen3.5-2B}.
+\bibitem{lora}
+E.~J. Hu \emph{et al.}, ``LoRA: Low-rank adaptation of large language models,''
+\emph{arXiv:2106.09685}, 2021. [Online]. Available:
+\srcurl{https://arxiv.org/abs/2106.09685}{https://arxiv.org/abs/2106.09685}.
 \end{thebibliography}
 \end{document}
