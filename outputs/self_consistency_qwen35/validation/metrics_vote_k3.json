@@ -1,0 +1,18 @@
+{
+  "level": "full_triple",
+  "examples": 1667,
+  "true_positives": 4311,
+  "predicted_triples": 4597,
+  "reference_triples": 4841,
+  "micro_precision": 0.9377855122906243,
+  "micro_recall": 0.8905184879157199,
+  "micro_f1": 0.9135410044500955,
+  "normalized_true_positives": 4322,
+  "normalized_predicted_triples": 4597,
+  "normalized_reference_triples": 4841,
+  "normalized_micro_precision": 0.9401783772025234,
+  "normalized_micro_recall": 0.8927907457136955,
+  "normalized_micro_f1": 0.9158720067810977,
+  "examples_with_literal_split_malformed_segments": 1,
+  "literal_split_malformed_segments": 2
+}

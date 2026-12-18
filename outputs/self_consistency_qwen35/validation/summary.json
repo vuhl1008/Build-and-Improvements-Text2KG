@@ -1,0 +1,142 @@
+{
+  "split": "validation",
+  "examples": 1667,
+  "num_samples": 4,
+  "temperature": 0.7,
+  "top_p": 0.9,
+  "seed": 42,
+  "greedy_baseline": {
+    "metrics": {
+      "level": "full_triple",
+      "examples": 1667,
+      "true_positives": 4407,
+      "predicted_triples": 4846,
+      "reference_triples": 4841,
+      "micro_precision": 0.9094098225340487,
+      "micro_recall": 0.9103491014253253,
+      "micro_f1": 0.909879219572623,
+      "normalized_true_positives": 4420,
+      "normalized_predicted_triples": 4846,
+      "normalized_reference_triples": 4841,
+      "normalized_micro_precision": 0.9120924473792819,
+      "normalized_micro_recall": 0.913034497004751,
+      "normalized_micro_f1": 0.9125632290698875,
+      "examples_with_literal_split_malformed_segments": 1,
+      "literal_split_malformed_segments": 2
+    },
+    "prediction": "/kaggle/working/text2kg_self_consistency/outputs/self_consistency_qwen35/validation/prediction_greedy.jsonl",
+    "metrics_file": "/kaggle/working/text2kg_self_consistency/outputs/self_consistency_qwen35/validation/metrics_greedy.json"
+  },
+  "threshold_results": {
+    "1": {
+      "metrics": {
+        "level": "full_triple",
+        "examples": 1667,
+        "true_positives": 4578,
+        "predicted_triples": 5632,
+        "reference_triples": 4841,
+        "micro_precision": 0.8128551136363636,
+        "micro_recall": 0.94567238173931,
+        "micro_f1": 0.8742480664566027,
+        "normalized_true_positives": 4589,
+        "normalized_predicted_triples": 5615,
+        "normalized_reference_triples": 4841,
+        "normalized_micro_precision": 0.8172751558325912,
+        "normalized_micro_recall": 0.9479446395372857,
+        "normalized_micro_f1": 0.8777735271614384,
+        "examples_with_literal_split_malformed_segments": 1,
+        "literal_split_malformed_segments": 3
+      },
+      "prediction": "/kaggle/working/text2kg_self_consistency/outputs/self_consistency_qwen35/validation/prediction_vote_k1.jsonl",
+      "metrics_file": "/kaggle/working/text2kg_self_consistency/outputs/self_consistency_qwen35/validation/metrics_vote_k1.json"
+    },
+    "2": {
+      "metrics": {
+        "level": "full_triple",
+        "examples": 1667,
+        "true_positives": 4453,
+        "predicted_triples": 4938,
+        "reference_triples": 4841,
+        "micro_precision": 0.9017820980153909,
+        "micro_recall": 0.919851270398678,
+        "micro_f1": 0.9107270682073831,
+        "normalized_true_positives": 4465,
+        "normalized_predicted_triples": 4936,
+        "normalized_reference_triples": 4841,
+        "normalized_micro_precision": 0.904578606158833,
+        "normalized_micro_recall": 0.9223300970873787,
+        "normalized_micro_f1": 0.9133681088268385,
+        "examples_with_literal_split_malformed_segments": 1,
+        "literal_split_malformed_segments": 2
+      },
+      "prediction": "/kaggle/working/text2kg_self_consistency/outputs/self_consistency_qwen35/validation/prediction_vote_k2.jsonl",
+      "metrics_file": "/kaggle/working/text2kg_self_consistency/outputs/self_consistency_qwen35/validation/metrics_vote_k2.json"
+    },
+    "3": {
+      "metrics": {
+        "level": "full_triple",
+        "examples": 1667,
+        "true_positives": 4311,
+        "predicted_triples": 4597,
+        "reference_triples": 4841,
+        "micro_precision": 0.9377855122906243,
+        "micro_recall": 0.8905184879157199,
+        "micro_f1": 0.9135410044500955,
+        "normalized_true_positives": 4322,
+        "normalized_predicted_triples": 4597,
+        "normalized_reference_triples": 4841,
+        "normalized_micro_precision": 0.9401783772025234,
+        "normalized_micro_recall": 0.8927907457136955,
+        "normalized_micro_f1": 0.9158720067810977,
+        "examples_with_literal_split_malformed_segments": 1,
+        "literal_split_malformed_segments": 2
+      },
+      "prediction": "/kaggle/working/text2kg_self_consistency/outputs/self_consistency_qwen35/validation/prediction_vote_k3.jsonl",
+      "metrics_file": "/kaggle/working/text2kg_self_consistency/outputs/self_consistency_qwen35/validation/metrics_vote_k3.json"
+    },
+    "4": {
+      "metrics": {
+        "level": "full_triple",
+        "examples": 1667,
+        "true_positives": 4059,
+        "predicted_triples": 4228,
+        "reference_triples": 4841,
+        "micro_precision": 0.9600283822138127,
+        "micro_recall": 0.8384631274530056,
+        "micro_f1": 0.8951372808468407,
+        "normalized_true_positives": 4067,
+        "normalized_predicted_triples": 4228,
+        "normalized_reference_triples": 4841,
+        "normalized_micro_precision": 0.9619205298013245,
+        "normalized_micro_recall": 0.840115678578806,
+        "normalized_micro_f1": 0.8969015326937919,
+        "examples_with_literal_split_malformed_segments": 0,
+        "literal_split_malformed_segments": 0
+      },
+      "prediction": "/kaggle/working/text2kg_self_consistency/outputs/self_consistency_qwen35/validation/prediction_vote_k4.jsonl",
+      "metrics_file": "/kaggle/working/text2kg_self_consistency/outputs/self_consistency_qwen35/validation/metrics_vote_k4.json"
+    }
+  },
+  "selected_threshold": 3,
+  "selected_metrics": {
+    "level": "full_triple",
+    "examples": 1667,
+    "true_positives": 4311,
+    "predicted_triples": 4597,
+    "reference_triples": 4841,
+    "micro_precision": 0.9377855122906243,
+    "micro_recall": 0.8905184879157199,
+    "micro_f1": 0.9135410044500955,
+    "normalized_true_positives": 4322,
+    "normalized_predicted_triples": 4597,
+    "normalized_reference_triples": 4841,
+    "normalized_micro_precision": 0.9401783772025234,
+    "normalized_micro_recall": 0.8927907457136955,
+    "normalized_micro_f1": 0.9158720067810977,
+    "examples_with_literal_split_malformed_segments": 1,
+    "literal_split_malformed_segments": 2
+  },
+  "selected_prediction": "/kaggle/working/text2kg_self_consistency/outputs/self_consistency_qwen35/validation/prediction_vote_k3.jsonl",
+  "selected_metrics_file": "/kaggle/working/text2kg_self_consistency/outputs/self_consistency_qwen35/validation/metrics_vote_k3.json",
+  "candidates": "/kaggle/working/text2kg_self_consistency/outputs/self_consistency_qwen35/validation/candidates_validation.jsonl"
+}
